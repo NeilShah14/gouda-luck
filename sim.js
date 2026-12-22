@@ -27,9 +27,12 @@
     },
   };
 
+  /* left out behind the title screen, where they would block the view of the mouse */
+  const BUSY = ['pin', 'cleave', 'toss', 'bounce', 'gauntlet', 'pinch', 'omakase', 'wave', 'balls', 'faucet', 'forks'];
+
   class Sim {
     constructor(seed = 1, opts = {}) {
-      this.seed = seed >>> 0; this.god = !!opts.god; this.keep = opts.keep || 9;
+      this.seed = seed >>> 0; this.god = !!opts.god; this.keep = opts.keep || 9; this.calm = !!opts.calm;
       this.map = MAPS[opts.map] ? opts.map : 'pizza'; this.cfg = MAPS[this.map]; this.wheel = WHEELS[opts.wheel] ? opts.wheel : this.cfg.wheel; this.wc = WHEELS[this.wheel];
       this.s = 0; this.x = 0; this.tx = 0; this.vx = 0; this.y = 0; this.vy = 0;
       this.t = 0; this.speed = this.cfg.speed; this.melt = 0; this.slip = 0; this.lives = 3; this.coins = 0; this.bonus = 0;
@@ -70,7 +73,7 @@
         this.count++;
         this.gap(lerp(0.16, 0.28, d * this.rnd()));
         if (this.count % 5 === 0) { this.breather(v); continue; }
-        const P = this.cfg.patterns.filter(p => p[1] <= d && p[0] !== this.last && p[0] !== this.last2);
+        const P = this.cfg.patterns.filter(p => p[1] <= d && p[0] !== this.last && p[0] !== this.last2 && !(this.calm && BUSY.includes(p[0])));
         const p = this.pick(P)[0], n = this.segs.length; this.last2 = this.last; this.last = p; PATTERNS[p].call(this, v, d); this.sprinkle(n);
       }
     }

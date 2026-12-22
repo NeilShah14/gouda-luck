@@ -377,8 +377,8 @@
       /* camera */
       const C = this.cam; this.shake = Math.max(0, this.shake - dt); this.wt = title ? 1 : lerp(this.wt, 0, 1 - Math.exp(-3.2 * dt)); const W = this.wt, port = C.aspect < 1; this.camX = lerp(this.camX, m.x * 0.72, 1 - Math.exp(-8 * dt)); const sh = this.shake * 0.5;
       const gx = this.camX + Math.sin(t * 61) * sh, gy = (port ? 8.6 : 6.6) + m.y * 0.25 * (m.y > 0 ? 1 : 0) + Math.sin(t * 73) * sh, gz = port ? 9.6 : 9, sp = Math.sin(t * 0.35) * 0.5;
-      C.position.set(lerp(gx, m.x + (port ? 2.9 : 3.8) + sp, W), lerp(gy, port ? 3.1 : 2.6, W), lerp(gz, port ? -8 : -5.4, W));
-      C.lookAt(lerp(this.camX * 0.9, m.x + (port ? 0 : 0.7), W), lerp(port ? 0.6 : 0.9, port ? 0.95 : 1.4, W), lerp(-9.5, 0, W));
+      C.position.set(lerp(gx, m.x + (port ? 2.9 : 3.8) + sp, W), lerp(gy, (port ? 3.1 : 2.6) + m.y * 0.9, W), lerp(gz, port ? -8 : -5.4, W));
+      C.lookAt(lerp(this.camX * 0.9, m.x + (port ? 0 : 0.7), W), lerp(port ? 0.6 : 0.9, (port ? 0.95 : 1.4) + m.y * 0.9, W), lerp(-9.5, 0, W));
       this.R.render(this.scene, C);
     }
   }

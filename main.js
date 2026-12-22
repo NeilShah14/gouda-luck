@@ -12,7 +12,7 @@
   let m, state = 'title', acc = 0, last = 0, said = {}, mile = 0;
   const seed = () => (Math.random() * 4294967295) >>> 0;
   const fresh = o => { for (const e of [...view.live.values()]) view.free(e); view.live.clear(); m = new Sim(seed(), { map: save.map, ...o }); view.setWheel(m.wheel); };
-  const demo = () => fresh({ god: true, keep: 42 });
+  const demo = () => fresh({ god: true, keep: 42, calm: true });
   const show = id => { for (const s of ['title', 'paused', 'over']) $(s).hidden = s !== id; $('hud').hidden = state === 'title'; };
 
   const cheese = '<svg viewBox="0 0 38 36"><path d="M3 21 27 5q8 3 8 14v4z" fill="#ffd75e" stroke="#4a1f1a" stroke-width="3" stroke-linejoin="round"/><path d="M3 21h32v10H3z" fill="#ffc02e" stroke="#4a1f1a" stroke-width="3" stroke-linejoin="round"/><circle cx="13" cy="26" r="2.6" fill="#d98f17"/><circle cx="25" cy="15" r="2.8" fill="#e5a024"/><circle cx="27" cy="27" r="2" fill="#d98f17"/></svg>';
