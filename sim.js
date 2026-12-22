@@ -8,50 +8,63 @@
      PATTERNS one function per challenge; add a function, then list its name in a map
 */
 (function (root) {
-  const STEP = 1 / 120, WHEEL = 0.38, MAX_SPEED = 22, MAX_STUCK = 8;
+  const STEP = 1 / 120, WHEEL = 0.38, MAX_SPEED = 25, MAX_STUCK = 8;
   const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* heat and wet: how fast the damage meter fills per second in a flame or in soy sauce */
   const WHEELS = { cheese: { heat: 2.1, wet: 0.5 }, roll: { heat: 1.2, wet: 2.0 } };
 
-  /* patterns: [name, difficulty from 0 to 1 at which it first appears] */
+  /* patterns: [name, player rank needed, basic?]. Basics are known from the start; everything else is
+     introduced alone, in its easiest form, at most two per run, in the order listed here. */
   const MAPS = {
     pizza: {
-      wheel: 'cheese', speed: 10, head: 0, rest: 'pizza', plain: ['board', 'box'], powers: ['shield', 'string'],
-      patterns: [['cruise', 0], ['traps', 0], ['hop', 0], ['pend', 0.06], ['fire', 0.1], ['slices', 0.12], ['baguette', 0.14], ['faucet', 0.18], ['bounce', 0.2], ['pin', 0.22],
-        ['forks', 0.26], ['bridge', 0.28], ['sway', 0.32], ['toss', 0.35], ['balls', 0.38], ['cleave', 0.42], ['cutter', 0.44], ['tray', 0.48], ['knife', 0.5], ['gauntlet', 0.62]],
+      wheel: 'cheese', speed: 8.5, head: 0, rest: 'pizza', plain: ['board', 'box'], powers: ['shield', 'string'],
+      patterns: [['cruise', 1, 1], ['traps', 1, 1], ['hop', 1], ['slices', 1],
+        ['pend', 2], ['fire', 2], ['baguette', 2], ['faucet', 2],
+        ['bounce', 3], ['forks', 3], ['sway', 3], ['balls', 3], ['cutter', 3], ['bridge', 3],
+        ['pin', 4], ['cleave', 4], ['toss', 4], ['tray', 4], ['knife', 4], ['gauntlet', 4]],
     },
     sushi: {
-      wheel: 'roll', speed: 11, head: 22, rest: 'rice', plain: ['lacquer'], powers: ['wrap', 'ginger'],
-      patterns: [['belt', 0], ['plates', 0], ['soy', 0], ['pend', 0.22], ['pinch', 0.24], ['wasabi', 0.26], ['wave', 0.3], ['puffer', 0.34], ['sticks', 0.38], ['cleave', 0.42], ['boat', 0.46], ['omakase', 0.62]],
+      wheel: 'roll', speed: 9.5, head: 6, rest: 'rice', plain: ['lacquer'], powers: ['wrap', 'ginger'],
+      patterns: [['belt', 1, 1], ['plates', 1, 1], ['soy', 1], ['pend', 2], ['pinch', 2], ['wasabi', 2], ['wave', 3], ['puffer', 3], ['sticks', 3], ['cleave', 4], ['boat', 4], ['omakase', 4]],
     },
   };
+  /* within a run, harder groups wait until the run has warmed up */
+  const WARM = [0, 0, 0.06, 0.16, 0.3], CALM = 8, NEW_PER_RUN = 2;
+  /* someone who has seen everything; the browser passes the real player's record instead */
+  const EXPERT = { rank: 9, runs: 99, tickets: 99, seen: null, gentle: false };
 
   /* left out behind the title screen, where they would block the view of the mouse */
+  const LOOSE = ['hop', 'plates', 'toss', 'sway', 'bridge', 'baguette', 'knife', 'sticks', 'bounce', 'tray', 'boat', 'belt'];
   const BUSY = ['pin', 'cleave', 'toss', 'bounce', 'gauntlet', 'pinch', 'omakase', 'wave', 'balls', 'faucet', 'forks'];
 
   class Sim {
     constructor(seed = 1, opts = {}) {
       this.seed = seed >>> 0; this.god = !!opts.god; this.keep = opts.keep || 9; this.calm = !!opts.calm;
+      const pl = this.pl = { ...EXPERT, ...(opts.player || {}) }; this.lesson = pl.runs < 1 && !this.calm; this.ordersOn = pl.runs >= 1 && !this.calm; this.known = pl.seen ? new Set(pl.seen) : null; this.intros = 0; this.marks = []; this.tickets = pl.tickets; this.topZ = 0; this.edge = ''; this.rescued = false;
+      this.ramp = pl.gentle ? 150 : this.lesson ? 130 : 85;
       this.map = MAPS[opts.map] ? opts.map : 'pizza'; this.cfg = MAPS[this.map]; this.wheel = WHEELS[opts.wheel] ? opts.wheel : this.cfg.wheel; this.wc = WHEELS[this.wheel];
       this.s = 0; this.x = 0; this.tx = 0; this.vx = 0; this.y = 0; this.vy = 0;
-      this.t = 0; this.speed = this.cfg.speed; this.melt = 0; this.slip = 0; this.lives = 3; this.coins = 0; this.bonus = 0;
+      this.t = 0; this.v0 = this.cfg.speed * (pl.gentle ? 0.85 : pl.rank >= 4 ? 1.15 : pl.rank >= 3 ? 1.08 : 1); this.speed = this.v0; this.melt = 0; this.slip = 0; this.lives = 3; this.coins = 0; this.bonus = 0;
       this.inv = 0; this.mode = 'run'; this.ground = true; this.jumpBuf = 0; this.coyote = 0;
       this.bump = 0; this.wob = 0; this.streak = 0; this.streakT = 0; this.hot = false; this.cold = false;
-      this.stuck = []; this.banked = 0; this.order = null; this.orders = 0; this.orderT = 5;
+      this.stuck = []; this.order = null; this.orders = 0; this.orderT = pl.tickets ? 6 : 10;
       this.shield = false; this.string = false; this.wrap = 0; this.slow = 0; this.boost = 0; this.belt = 0; this.swing = false; this.cause = '';
       this.segs = []; this.objs = []; this.ev = []; this.gone = []; this.id = 1;
-      this.genZ = -12; this.cx = 0; this.count = 0; this.last = ''; this.last2 = '';
-      this.add(this.cfg.plain[0], 52, 2.4, 0); this.coinLine(18, 44, 0);
+      this.genZ = -12; this.cx = 0; this.count = 0; this.last = ''; this.last2 = ''; this.lessonEnd = 0;
+      if (this.lesson) this.firstLesson(); else { const v = this.speed; this.add(this.cfg.plain[0], 12 + v * 7, 2.5, 0); this.weave(v * 1.8, v); }
       this.fill();
     }
     rnd() { let a = this.seed = (this.seed + 0x6D2B79F5) >>> 0; a = Math.imul(a ^ a >>> 15, a | 1); a ^= a + Math.imul(a ^ a >>> 7, a | 61); return ((a ^ a >>> 14) >>> 0) / 4294967296; }
     r(a, b) { return a + (b - a) * this.rnd(); }
     pick(a) { return a[Math.floor(this.rnd() * a.length)]; }
     /* Difficulty climbs quickly, then flattens: it never passes 1, so hour 13 is as fair as minute 10. */
-    get diff() { return 1 - Math.exp(-(this.t + this.cfg.head) / 100); }
-    get air() { return lerp(0.72, 0.54, clamp((this.speed - 10) / 12, 0, 1)); }
-    get mult() { return 1 + this.stuck.length * 0.25; }
+    get diff() { return 1 - Math.exp(-(Math.max(0, this.t - CALM) + (this.lesson ? 0 : this.cfg.head)) / this.ramp); }
+    get air() { return lerp(0.72, 0.5, clamp((this.speed - 10) / 15, 0, 1)); }
+    /* '' = empty wheel, 'right' = exactly the ticket, 'bad' = something missing, wrong or extra */
+    get status() { const q = this.order; if (!q || !this.stuck.length) return ''; const c = this.counts(); for (let i = 0; i < 4; i++) if (c[i] !== q.need[i]) return 'bad'; return 'right'; }
+    get spoiled() { const q = this.order; if (!q) return false; const c = this.counts(); return c.some((n, i) => n > q.need[i]); }
+    counts() { const c = [0, 0, 0, 0]; for (const k of this.stuck) c[k.t]++; return c; }
     get pull() { let p = 0; for (const k of this.stuck) p += k.side; return p; }
     get score() { return Math.floor(this.s) + Math.floor(this.bonus); }
 
@@ -67,28 +80,53 @@
     nextX(m = 1.4) { let x = this.cx + this.r(-m, m); return clamp(x, -2.4, 2.4); }
     plain() { return this.pick(this.cfg.plain); }
 
+    weave(z, v) { this.coinLine(z, z + v * 1.2, -1.2); this.coinLine(z + v * 1.7, z + v * 2.9, 1.2); this.coinLine(z + v * 3.4, z + v * 4.6, 0); }
+    mark(name, z0, intro) { this.marks.push({ name, z0, z1: this.genZ, intro: !!intro, near: false, bad: false }); }
+    /* the very first run: steer, jump, dodge, jump over. Mistakes in here cost nothing. */
+    firstLesson() {
+      const v = this.speed, b = this.cfg.plain[0]; let z = this.genZ; this.add(b, 12 + v * 8, 2.6, 0); this.weave(v * 2.5, v); this.mark('drag', z);
+      for (let i = 0; i < 3; i++) { z = this.genZ - v * 0.6; this.gap(0.18); this.coinArc(this.genZ - v * 0.5, this.genZ + v * 0.25, 0, 0, 1.1); this.add(b, v * 3.4, 2.5, 0); this.mark('jump', z); }
+      z = this.genZ; this.gap(0.16); this.add(b, v * 5.4, 2.5, 0); for (const [k, sd] of [[2, -1], [4, 1]]) { this.ob('shaker', z + v * k, { x: sd * 1.1, r: 0.6, h: 1.7 }); this.coinLine(z + v * k - 2, z + v * k + 2, -sd * 1.1); } this.mark('cruise', z);
+      z = this.genZ; this.gap(0.16); this.add(b, v * 5.4, 2.4, 0); for (const k of [2, 4]) { this.ob('trap', z + v * k, { x: 0, r: 2.3, h: 0.45 }); this.coinArc(z + v * (k - 0.22), z + v * (k + 0.22), 0, 0, 1.1); } this.mark('traps', z);
+      this.lessonEnd = this.genZ;
+    }
     fill() {
       while (this.genZ < this.s + 130) {
-        const d = this.diff, v = this.speed;
+        const d = this.diff, v = this.speed, when = this.t + (this.genZ - this.s) / v;
         this.count++;
-        this.gap(lerp(0.16, 0.28, d * this.rnd()));
-        if (this.count % 5 === 0) { this.breather(v); continue; }
-        const P = this.cfg.patterns.filter(p => p[1] <= d && p[0] !== this.last && p[0] !== this.last2 && !(this.calm && BUSY.includes(p[0])));
-        const p = this.pick(P)[0], n = this.segs.length; this.last2 = this.last; this.last = p; PATTERNS[p].call(this, v, d); this.sprinkle(n);
+        /* early on, and for anyone having a hard time, many pieces simply join up with no gap to jump */
+        if (this.rnd() >= (this.pl.gentle ? 0.7 : 0.6) * (1 - d) * (this.last && LOOSE.includes(this.last) ? 0 : 1)) this.gap(lerp(0.16, 0.28, d * this.rnd()));
+        /* something this player has never met: a rest before it, a rest after it, and its easiest form */
+        const fresh = this.known && this.intros < NEW_PER_RUN && !this.calm && when > (this.lesson ? [46, 74] : [26, 58])[this.intros] ? this.cfg.patterns.find(p => p[1] <= this.pl.rank && !p[2] && !this.known.has(p[0])) : null;
+        if (fresh) { this.breather(v); this.gap(0.18); const z = this.genZ; PATTERNS[fresh[0]].call(this, v, 0); this.mark(fresh[0], z, true); this.gap(0.2); this.breather(v); this.known.add(fresh[0]); this.intros++; this.last = fresh[0]; continue; }
+        if (this.count % (this.t > 150 ? 6 : 4) === 0) { this.breather(v); continue; }
+        let P = this.cfg.patterns.filter(p => (this.map === 'sushi' || p[1] <= this.pl.rank) && WARM[p[1]] <= d && (p[2] || !this.known || this.known.has(p[0])) && !(this.calm && BUSY.includes(p[0])));
+        const Q = P.filter(p => p[0] !== this.last && p[0] !== this.last2); P = Q.length ? Q : P.filter(p => p[0] !== this.last);
+        const p = this.pick(P)[0], z = this.genZ; this.last2 = this.last; this.last = p; PATTERNS[p].call(this, v, d); this.mark(p, z);
       }
     }
-    /* toppings go near the edges of whatever was just built; about two in three are ones the order needs */
-    sprinkle(from) {
-      for (let i = from; i < this.segs.length; i++) { const g = this.segs[i]; if (g.hw < 1.1 || g.bob || g.kind === 'bridge' || g.len < 6 || this.rnd() > 0.62) continue;
-        const need = this.order ? [0, 1, 2].filter(k => this.order.need[k] > 0) : []; const t = need.length && this.rnd() < 0.66 ? this.pick(need) : Math.floor(this.rnd() * 3);
-        const sd = this.rnd() < 0.5 ? -1 : 1; this.ob('top', g.z0 + g.len * this.r(0.3, 0.75), { x: g.x + sd * (g.hw - 0.75) * this.r(0.5, 1), t }); }
+    breather(v) { const L = v * 2.2, x = this.nextX(), z = this.genZ; this.add(this.cfg.rest, L, 2.6, x); this.coinLine(z + L * 0.2, z + L * 0.55, x - 1.2, 0.75, x + 1.2); }
+
+    /* ---------- orders: toppings and counters are placed on finished track, a few seconds ahead ---------- */
+    seated(z) { const g = this.segAt(z, 1e3) && this.segs.find(q => z >= q.z0 && z <= q.z0 + q.len); return g && g.hw >= 1.6 && !g.bob && !g.tilt && !g.amp && !g.side && !g.round && g.kind !== 'bridge' && z > g.z0 + 2 && z < g.z0 + g.len - 2 ? g : null; }
+    clear(z, x, dz, pad) { for (const o of this.objs) { if (o.type === 'coin' || o.type === 'chill' || o.type === 'dry' || o.hit) continue; const run = this.vel(o) ? 14 : 0; if (o.z - z < dz + run && z - o.z < dz && (x === null || Math.abs(o.x - x) < (o.type === 'top' ? 1.1 : o.type === 'puffer' ? 1.5 : o.r || 0) + (o.amp || 0) + pad)) return false; } return true; }
+    direct() {
+      const q = this.order; if (!q) return; const v = this.speed, from = this.s + Math.max(42, v * 3), to = this.s + Math.max(62, v * 4.4); if (this.topZ < from) this.topZ = from;
+      while (this.topZ < to) {
+        const z = this.topZ, lesson = this.marks.find(k => k.intro && z > k.z0 - v && z < k.z1 + v * 0.5); if (lesson) { this.topZ = lesson.z1 + v * 0.6; continue; }
+        const c = this.counts(), fly = [0, 0, 0, 0]; let win = false; for (const o of this.objs) if (!o.hit && o.z > this.s) { if (o.type === 'top') fly[o.t]++; else if (o.type === 'serve') win = true; }
+        const rem = [0, 1, 2, 3].filter(i => q.need[i] > c[i] + fly[i]);
+        /* the counter only comes once everything still needed is on the track, or to clear a spoiled wheel */
+        if (!rem.length || this.spoiled) { if (win) return; const w = this.counterSpot(z + v * 0.5); if (!w) return; const sd = this.rnd() < 0.5 ? -1 : 1; this.ob('serve', w.z, { x: w.g.x + sd * w.g.hw / 2, r: w.g.hw / 2, zr: 0.7 }); this.topZ = w.z + v * 1.2; return; }
+        const g = this.seated(z); if (!g) { this.topZ += 2; continue; }
+        const x = g.x + this.r(-1, 1) * (g.hw - 0.75); if (!this.clear(z, x, v * 0.4, 1)) { this.topZ += 1.5; continue; }
+        const t = this.pick(rem); this.ob('top', z, { x, t }); const wrong = [0, 1, 2, 3].filter(i => !q.need[i]);
+        if (q.wrong && wrong.length && this.rnd() < q.wrong) { /* tougher tickets put the wrong one right beside the right one, always with room between */
+          const x2 = x > g.x ? x - this.r(1.9, 2.4) : x + this.r(1.9, 2.4), z2 = q.n >= 4 ? z : z + v * 0.7; if (Math.abs(x2 - g.x) < g.hw - 0.5 && this.seated(z2) === g && this.clear(z2, x2, v * 0.35, 0.8)) this.ob('top', z2, { x: x2, t: this.pick(wrong) }); }
+        this.topZ += v * this.r(1.25, 1.8);
+      }
     }
-    breather(v) {
-      const L = v * 2.1, x = this.nextX(), z = this.genZ, sd = this.rnd() < 0.5 ? -1 : 1; this.add(this.cfg.rest, L, 2.6, x);
-      this.ob('serve', z + L * 0.68, { x: x + sd * 1.2, r: 1.3, zr: 0.7 });
-      this.coinLine(z + L * 0.15, z + L * 0.45, x - 1.2, 0.75, x + 1.2);
-      this.ob('top', z + L * 0.3, { x: x - sd * 1.5, t: Math.floor(this.rnd() * 3) });
-    }
+    counterSpot(from) { const v = this.speed; for (const g of this.segs) { if (g.z0 + g.len < from || g.hw < 2.2 || g.belt || g.drag) continue; for (let z = Math.max(from, g.z0 + v * 0.5); z < Math.min(g.z0 + g.len - v * 0.35, this.s + 128); z += 2) if (this.seated(z) === g && this.clear(z, null, v * 0.7, 0) && !this.marks.some(k => k.intro && z > k.z0 - v && z < k.z1 + v * 0.3)) return { g, z }; } return null; }
 
     /* ---------- where things are at a given moment ---------- */
     ox(o, t = this.t) { return o.amp ? o.x + Math.sin((t / o.per + o.ph) * 6.28318) * o.amp : o.x; }
@@ -109,7 +147,7 @@
       if (this.mode === 'dead') return;
       if (this.slow > 0) { this.slow = Math.max(0, this.slow - dt); dt *= 0.62; }
       this.t += dt; const t = this.t;
-      this.speed = Math.min(MAX_SPEED, this.cfg.speed + (MAX_SPEED - this.cfg.speed) * this.diff);
+      this.speed = Math.min(MAX_SPEED, this.v0 + (MAX_SPEED - this.v0) * this.diff);
       for (const g of this.segs) {
         if (g.tilt) g.a = g.tilt * Math.sin(t * g.w + g.ph);
         if (g.kind === 'bridge' && g !== this.cur) g.load = Math.max(0, g.load - dt * 2.4);
@@ -120,7 +158,10 @@
       }
       this.inv = Math.max(0, this.inv - dt); this.slip = Math.max(0, this.slip - dt * 0.55); this.bump = Math.max(0, this.bump - dt * 3); this.wrap = Math.max(0, this.wrap - dt); this.boost = Math.max(0, this.boost - dt * 5);
       this.jumpBuf -= dt; this.streakT -= dt; if (this.streakT < 0) this.streak = 0;
-      if (!this.order) { this.orderT -= dt; if (this.orderT <= 0) this.newOrder(); }
+      if (this.ordersOn) { if (!this.order) { this.orderT -= dt; if (this.orderT <= 0) this.newOrder(); } this.beat = ((this.beat || 0) + 1) % 12; if (!this.beat) this.direct(); }
+      if (this.lesson && this.s > this.lessonEnd) { this.lesson = false; this.ev.push(['taught']); }
+      while (this.marks.length && this.s > this.marks[0].z1 + 1) { const k = this.marks.shift(); if (k.near) this.ev.push([k.bad ? 'lost' : 'passed', null, k.name]); }
+      for (const k of this.marks) { if (k.near) continue; if (this.s + this.speed * 2 < k.z0) break; k.near = true; this.ev.push(['near', null, k.name, k.intro]); }
 
       if (this.mode === 'bubble') {
         this.s += Math.max(this.speed, (this.safe.z0 + 2 - this.s) * 3) * dt; this.y = lerp(this.y, 2.2, 1 - Math.exp(-5 * dt));
@@ -133,7 +174,7 @@
       const seg = this.cur = this.segAt(this.s), narrow = seg && seg.hw < 1.2 && !seg.side;
       const sup = this.on(seg, this.x, this.s), h = this.gh(seg);
       /* balance: the wheel always wants to drift; thin tracks, water, missing slices and lopsided toppings make it worse */
-      const amp = this.ground ? 0.25 + this.diff * 0.45 + this.slip * 1.3 + (3 - this.lives) * 0.12 + (narrow ? 0.35 : 0) + (this.wheel === 'roll' ? this.melt * 0.7 : 0) : 0;
+      const amp = this.ground ? 0.25 + this.diff * 0.45 + Math.min(0.5, Math.max(0, this.t - 120) / 360) + this.slip * 1.3 + (3 - this.lives) * 0.12 + (narrow ? 0.35 : 0) + (this.wheel === 'roll' ? this.melt * 0.7 : 0) : 0;
       this.wob = (Math.sin(t * 1.27) + 0.6 * Math.sin(t * 2.83 + 1)) * amp;
       let drift = this.wob; this.belt = 0;
       if (this.ground) { drift += this.pull * 0.3; if (seg && seg.tilt) drift -= Math.sin(seg.a) * 9; if (seg && seg.belt) this.belt = seg.belt; if (seg && seg.drag) drift += seg.drag; }
@@ -142,7 +183,7 @@
       this.vx += ((this.tx - this.x) * k - this.vx * c) * dt; this.x += this.vx * dt;
 
       const T = this.air, G = 8 * 1.85 / (T * T);
-      if (this.ground) { if (!sup) { this.ground = false; this.coyote = 0.09; } else { this.y = h; if (seg.kind === 'bridge') { seg.load += dt / 1.45; if (seg.load >= 1) { seg.snap = 1; this.ev.push(['snap', seg]); } } } }
+      if (this.ground) { if (!sup) { this.ground = false; this.coyote = this.pl.gentle || this.pl.runs < 4 ? 0.2 : 0.13; } else { this.y = h; if (seg.kind === 'bridge') { seg.load += dt / 1.45; if (seg.load >= 1) { seg.snap = 1; this.ev.push(['snap', seg]); } } } }
       if (!this.ground) this.coyote -= dt;
       if (this.jumpBuf > 0 && (this.ground || this.coyote > 0)) { this.vy = G * T / 2 * (1 - this.melt * 0.12); this.ground = false; this.coyote = 0; this.jumpBuf = 0; this.ev.push(['jump']); }
       if (!this.ground) {
@@ -154,15 +195,15 @@
       }
 
       /* hazards and goodies */
-      this.hot = this.cold = false; const s = this.s, y = this.y;
+      this.hot = this.cold = false; this.edge = ''; const s = this.s, y = this.y;
       for (const o of this.objs) {
         const mv = this.vel(o); if (mv && o.z - s < 34) { o.z -= mv * dt; if (o.z < o.min) o.hit = 1; }
-        const dz = o.z - s; if (dz > 8 || dz < -8 || o.hit) continue;
+        const dz = o.z - s; if (o.type === 'serve' && !o.hit && dz > -0.6 && dz < this.speed * 2) this.edge = this.status; if (dz > 8 || dz < -8 || o.hit) continue;
         const dx = Math.abs(this.x - this.ox(o)), az = Math.abs(dz);
         switch (o.type) {
-          case 'coin': if (az < 0.9 && dx < 0.95 && Math.abs(y + 0.75 - o.y) < 1.1) { o.hit = 1; this.coins++; this.bonus += 5 * this.mult; this.streak = Math.min(24, this.streak + 1); this.streakT = 1.2; this.ev.push(['coin', o]); } break;
+          case 'coin': if (az < 0.9 && dx < 0.95 && Math.abs(y + 0.75 - o.y) < 1.1) { o.hit = 1; this.coins++; this.bonus += 5; this.streak = Math.min(24, this.streak + 1); this.streakT = 1.2; this.ev.push(['coin', o]); } break;
           case 'top': if (az < 0.8 && dx < 0.85 && y < 1.1) this.grab(o); break;
-          case 'serve': if (az < o.zr && dx < o.r && this.stuck.length) { const n = this.stuck.length, pts = Math.round(10 * n * this.mult); this.bonus += pts; this.banked += n; this.stuck.length = 0; o.rang = t; this.ev.push(['bank', o, pts]); } break;
+          case 'serve': if (dz < 0.2 && dx < o.r + 0.1 && this.stuck.length) { o.hit = 1; o.rang = t; if (this.status === 'right') this.served(o); else { o.no = 1; this.stuck.length = 0; this.ev.push(['reject', o]); } } else if (dz < -0.7) o.hit = 1; break;
           case 'flame': if (az < o.zr && dx < o.r && y < 0.9) this.hot = 'heat'; break;
           case 'soy': if (az < o.zr && dx < o.r && y < 0.5) this.hot = 'wet'; break;
           case 'chill': case 'dry': if (az < o.zr) this.cold = true; break;
@@ -179,7 +220,9 @@
         if (this.mode !== 'run') break;
       }
       const rate = this.hot && !this.wrap ? this.wc[this.hot] : this.cold ? -1.6 : -0.05;
+      const was = this.melt;
       this.melt = this.wrap > 0 ? Math.max(0, this.melt - dt * 2) : clamp(this.melt + rate * dt, 0, 1);
+      if (was < 0.25 && this.melt >= 0.25) { this.rescued = true; this.ev.push(['trouble']); } if (this.rescued && this.melt < 0.03) { this.rescued = false; this.ev.push(['fixed']); }
       if (this.melt >= 1) { this.melt = 0.35; if (this.inv <= 0) { this.cause = this.hot === 'heat' ? 'the burners' : this.wheel === 'roll' ? 'too much soy sauce' : 'the burners'; this.ev.push(['melted']); this.hurt(false); } }
       this.tidy();
     }
@@ -187,15 +230,19 @@
     /* ---------- toppings and orders ---------- */
     grab(o) {
       o.hit = 1; let sd = Math.sign(o.x - this.x); if (Math.abs(o.x - this.x) < 0.1) sd = this.rnd() < 0.5 ? -1 : 1;
-      if (this.stuck.length < MAX_STUCK) this.stuck.push({ t: o.t, side: sd }); else this.bonus += 25;
-      this.ev.push(['grab', o]);
-      const q = this.order; if (q && q.need[o.t] > 0) { q.need[o.t]--; q.left--; if (q.left === 0) this.served(); }
+      const q = this.order, ok = !!q && this.counts()[o.t] < q.need[o.t]; if (this.stuck.length < MAX_STUCK) this.stuck.push({ t: o.t, side: sd });
+      this.ev.push(['grab', o, ok]);
     }
-    newOrder() { const n = Math.min(5, 2 + (this.orders >> 1)), need = [0, 0, 0], a = Math.floor(this.rnd() * 3), b = (a + 1 + Math.floor(this.rnd() * 2)) % 3; for (let i = 0; i < n; i++) need[i % 2 ? b : a]++; this.order = { need, left: n, slice: this.orders % 2 === 1, id: this.orders }; this.ev.push(['order']); }
-    /* every order earns a power-up; every second order also brings back one lost slice */
-    served() {
-      const q = this.order; this.order = null; this.orders++; this.orderT = 5; this.bonus += 50;
-      const heal = q.slice && this.lives < 3; if (heal) this.lives++; const p = this.pick(this.cfg.powers); this.power(p); this.ev.push(['served', null, p, heal]);
+    /* a player's first 3 tickets need 2 toppings, the next 3 need 3, then 4. Later runs open with an easy one. */
+    newOrder() {
+      const T = this.tickets, warm = this.orders === 0 || T < 3, n = warm ? 2 : T < 6 ? 3 : 4, a = Math.floor(this.rnd() * 4), kinds = [a, (a + 1 + Math.floor(this.rnd() * 3)) % 4], need = [0, 0, 0, 0];
+      if (n > 2) kinds.push([0, 1, 2, 3].filter(i => !kinds.includes(i))[Math.floor(this.rnd() * 2)]); for (let i = 0; i < n; i++) need[kinds[i % kinds.length]]++;
+      this.order = { need, n, easy: warm, wrong: warm ? 0 : n === 3 ? 0.4 : 0.7, slice: this.orders % 2 === 1, id: this.orders }; this.topZ = 0; this.ev.push(['order']);
+    }
+    /* every order earns a power-up; every second order also brings back one lost life */
+    served(o) {
+      const q = this.order; this.order = null; this.orders++; this.tickets++; this.orderT = 4 + Math.min(8, this.orders); this.bonus += 50 + q.n * 25; this.stuck.length = 0; for (const k of this.objs) if (k.type === 'top' && !k.hit) k.hit = 1;
+      const heal = q.slice && this.lives < 3; if (heal) this.lives++; const own = { shield: this.shield, string: this.string }, p = this.pick(this.cfg.powers.filter(k => !own[k]).concat(own.shield && own.string ? this.cfg.powers : [])); this.power(p); this.ev.push(['served', o, p, heal]);
     }
     power(p) { if (p === 'shield') this.shield = true; else if (p === 'string') this.string = true; else if (p === 'wrap') { this.wrap = 14; } else if (p === 'ginger') this.slow = 7; }
 
@@ -205,7 +252,8 @@
     }
     hurt(fell) {
       if (this.shield && !fell) { this.shield = false; this.inv = 1.4; this.ev.push(['block']); return; }
-      if (!this.god) this.lives--; this.bump = 1; this.streak = 0;
+      const k = this.marks.find(q => this.s < q.z1 + 1); if (k) k.bad = true;
+      if (!this.god && !this.lesson) this.lives--; this.bump = 1; this.streak = 0;
       if (this.stuck.length) { this.ev.push(['drop', null, this.stuck.length]); this.stuck.length = 0; }
       if (this.lives <= 0) { this.mode = 'dead'; this.ev.push(['dead']); return; }
       if (fell) { this.melt = 0; this.float('bubble'); } else this.inv = 1.6;
@@ -217,7 +265,7 @@
       this.fill();
     }
   }
-  const NAMES = { shaker: 'a salt shaker', trap: 'a mousetrap', pend: 'something swinging', fork: 'a fork', ball: 'a runaway meatball', cutter: 'a pizza cutter', pin: "the chef's rolling pin", cleave: "the chef's cleaver", pinch: 'chopsticks', puffer: 'a pufferfish' };
+  const NAMES = { shaker: 'a salt shaker', trap: 'a mousetrap', pend: 'a swinging obstacle', fork: 'a fork', ball: 'a runaway meatball', cutter: 'a pizza cutter', pin: "the chef's rolling pin", cleave: "the chef's cleaver", pinch: 'chopsticks', puffer: 'a pufferfish' };
 
   /* ---------- challenges: v is the speed now, d the difficulty; lengths are in seconds times v so they stay fair as it speeds up ---------- */
   const PATTERNS = {
@@ -256,11 +304,11 @@
       this.gap(0.18); const z2 = this.genZ, x2 = this.nextX(0.8); this.add('ice', v * 1.3, 2.4, x2);
       this.ob('chill', z2 + v * 0.65, { x: x2, r: 2.4, zr: v * 0.5 }); this.coinLine(z2 + v * 0.4, z2 + v * 1, x2);
     },
-    /* the pizza is cut as you reach it: pick the crumbs or the topping */
+    /* the pizza is cut as you reach it: the side with the cheese cubes may also hide a salt shaker */
     slices(v) {
       const x = this.nextX(0.8); this.add('pizza', v * 0.9, 2.5, x); const z = this.genZ, L = v * 1.7, sd = this.pick([-1, 1]);
       this.add('slice', L, 1.2, x - 1.25, { side: -1, cx: x - 1.25 }); this.genZ = z; this.add('slice', L, 1.2, x + 1.25, { side: 1, cx: x + 1.25 }); this.cx = x;
-      this.coinLine(z + v * 0.5, z + L - v * 0.3, x + sd * 1.85); this.ob('top', z + v * 0.7, { x: x - sd * 1.6, t: Math.floor(this.rnd() * 3) }); this.ob('top', z + v * 1.2, { x: x - sd * 2.1, t: Math.floor(this.rnd() * 3) });
+      this.coinLine(z + v * 0.5, z + L - v * 0.3, x + sd * 1.85); if (this.diff > 0.2) this.ob('shaker', z + v * 1.05, { x: x + sd * 1.25, r: 0.45, h: 1.7 });
       this.gap(0.18); this.add('board', v * 1.2, 2.5, x);
     },
     baguette(v, d) { const x = this.nextX(0.8), z = this.genZ, L = v * lerp(1.2, 2.1, d); this.add('baguette', L, lerp(1.05, 0.78, d), x); this.coinLine(z + v * 0.4, z + L - 1, x); },
@@ -272,7 +320,7 @@
     bounce(v) {
       const x = this.nextX(), z = this.genZ, L = v * 1.3; this.add('board', L, 2.2, x); const q = z + L - 1.6;
       this.ob('dough', q, { x, r: 2.1, zr: 1.3 }); const x2 = this.nextX(1);
-      this.gap(0.62); this.coinArc(q + 1, q + v * 0.95, x, x2, 2.9); this.add('pizza', v * 1.7, 2.6, x2);
+      this.gap(0.5); this.coinArc(q + 1, q + v * 0.95, x, x2, 2.9); this.add('pizza', v * 1.7, 2.6, x2);
     },
     /* chef's hands: a rolling pin comes at you, jump it */
     pin(v, d) {
@@ -346,23 +394,22 @@
     },
   };
 
-  /* A player made of code: used behind the title screen and for the long test runs. */
+  /* A player made of code. think() decides; bot() is a perfect player; human() is slow and clumsy. */
   const JUMPS = 'trap pin wave', SKIP = 'trap pin wave dough chill dry wasabi';
-  function bot(m, dt) {
-    if (m.mode !== 'run') return;
-    const v = m.speed + m.belt + m.boost, T = m.air, seg = m.segAt(m.s); let goal = m.x, best = 1e9;
+  function think(m, look = 0.8, early = 0.06) {
+    const v = m.speed + m.belt + m.boost, T = m.air, seg = m.segAt(m.s); let goal = m.x, best = 1e9, jump = false;
     const end = seg ? seg.z0 + seg.len - m.s : 0; let next = null; for (const g of m.segs) if (g.z0 > m.s && (!next || g.z0 < next.z0 || (g.z0 === next.z0 && Math.abs(g.x - m.x) < Math.abs(next.x - m.x)))) next = g;
     let tgt = seg; if ((!seg || end < v * 0.22) && next) tgt = next;
-    if (!tgt) return;
-    const lim = Math.max(0, tgt.hw - 0.5), later = tgt.amp ? tgt.cx + Math.sin((m.t + 0.12) * tgt.w + tgt.ph) * tgt.amp : tgt.x;
+    if (!tgt) return { goal, jump };
+    const lim = Math.max(0, tgt.hw - 0.5), later = tgt.amp ? tgt.cx + Math.sin((m.t + 0.12) * tgt.w + tgt.ph) * tgt.amp : tgt.x, st = m.status, cnt = m.counts(), want = !m.shy && m.order && !m.spoiled;
     for (let i = 0; i <= 14; i++) {
       const x = later + (i / 7 - 1) * lim; let c = Math.abs(x - later) * 0.25 + Math.abs(x - m.x) * 0.5;
       for (const o of m.objs) {
-        const dz = o.z - m.s, eta = dz / (v + m.vel(o)); if (dz < -1.2 || eta > 0.8 || o.hit) continue;
+        const dz = o.z - m.s, eta = dz / (v + m.vel(o)); if (dz < -1.2 || eta > look || o.hit) continue;
         const w = 1.3 - eta;
         if (o.type === 'coin') { if (Math.abs(x - o.x) < 0.7) c -= 0.12; continue; }
-        if (o.type === 'top') { if (Math.abs(x - o.x) < 0.7 && !m.shy) c -= 0.9; continue; }
-        if (o.type === 'serve') { if (Math.abs(x - o.x) < 1 && m.stuck.length) c -= 1.6; continue; }
+        if (o.type === 'top') { const good = want && cnt[o.t] < m.order.need[o.t], d = Math.abs(x - o.x); if (good ? d < 0.7 : d < 1) c += good ? -3 : 7; continue; }
+        if (o.type === 'serve') { const go = st === 'right' || m.spoiled, d = Math.abs(x - o.x); if (go ? d < o.r - 0.3 : st && d < o.r + 0.35) c += go ? -4 : 9; continue; }
         if (SKIP.includes(o.type)) continue;
         if (o.type === 'fork' || o.type === 'cleave') { if (m.down(o, m.t + eta) < 0.05 && m.down(o, m.t + eta + 0.1) < 0.05) continue; }
         const d = Math.abs(x - m.ox(o, m.t + eta));
@@ -371,14 +418,22 @@
       }
       if (c < best) { best = c; goal = x; }
     }
-    const max = 9 * dt; m.steer(clamp(goal - m.tx, -max, max));
     if (m.ground) {
-      if (seg && end < v * 0.06 + 0.15 && !(next && next.z0 - (seg.z0 + seg.len) < 0.3)) m.jump();
-      if (seg && seg.kind === 'bridge' && seg.load > 0.5 && end > v * T + 1.2) m.jump();
-      if (seg && seg.kind === 'bridge' && seg.load > 0.96) m.jump();
-      for (const o of m.objs) if (JUMPS.includes(o.type) && !o.hit) { const eta = (o.z - m.s) / (v + m.vel(o)); if (eta > 0 && eta < T * 0.48) m.jump(); }
+      if (seg && end < v * early + 0.15 && !(next && next.z0 - (seg.z0 + seg.len) < 0.3)) jump = true;
+      if (seg && seg.kind === 'bridge' && seg.load > 0.5 && end > v * T + 1.2) jump = true;
+      if (seg && seg.kind === 'bridge' && seg.load > 0.96) jump = true;
+      for (const o of m.objs) if (JUMPS.includes(o.type) && !o.hit) { const eta = (o.z - m.s) / (v + m.vel(o)); if (eta > 0 && eta < T * 0.48) jump = true; }
     }
+    return { goal, jump };
   }
-  root.GL = { Sim, bot, STEP, MAPS, WHEELS, PATTERNS, lerp, clamp };
+  function bot(m, dt) { if (m.mode !== 'run') return; const a = think(m), max = 9 * dt; m.steer(clamp(a.goal - m.tx, -max, max)); if (a.jump) m.jump(); }
+  /* skill: react = seconds between decisions, aim = steering error in metres, slip = share of jumps missed */
+  function human(m, dt, skill, rnd, mem) {
+    if (m.mode !== 'run') { mem.goal = m.x; return; }
+    mem.t = (mem.t || 0) - dt; if (mem.t <= 0) { mem.t = skill.react * (0.7 + rnd() * 0.6); mem.goal = think(m, 1.1).goal + (rnd() + rnd() - 1) * skill.aim; }
+    const max = skill.hand * dt; m.steer(clamp(mem.goal - m.tx, -max, max));
+    const j = think(m, 0.8, 0.2).jump; if (j && !mem.was) { mem.due = rnd() < skill.slip ? 0.2 : rnd() * skill.late; mem.go = true; } mem.was = j; if (mem.go) { mem.due -= dt; if (mem.due <= 0) { m.jump(); mem.go = false; } }
+  }
+  root.GL = { Sim, bot, human, think, STEP, MAPS, WHEELS, PATTERNS, lerp, clamp };
   if (typeof module !== 'undefined') module.exports = root.GL;
 })(typeof self !== 'undefined' ? self : globalThis);

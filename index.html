@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gouda Luck</title>
-<meta name="claude:search" content="Gouda Luck is a cute 3D endless runner for phones. A small mouse balances on a rolling cheese wheel through a pizza shop, jumping gaps and dodging burners, forks, meatballs and the chef's own hands. Sticky toppings pull the wheel sideways, orders earn power-ups, and a sushi bar map unlocks with its own wheel and obstacles. Similar in genre to lane and tile runner games.">
+<meta name="claude:search" content="Gouda Luck is a cute 3D endless runner for phones. A small mouse balances on a rolling cheese wheel through a pizza shop, jumping gaps and dodging burners, forks, meatballs and the chef's own hands. Players collect cheese cubes, gather the exact toppings on an order ticket, and deliver them at a counter to earn power-ups. A sushi bar map unlocks with its own wheel and obstacles. Similar in genre to lane and tile runner games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,7 +22,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<style>body #hud,body .scr{--top:max(16px,calc(env(safe-area-inset-top) + 8px));padding-top:max(16px,calc(env(safe-area-inset-top) + 8px));padding-bottom:max(18px,env(safe-area-inset-bottom))}@media(max-height:700px){#title h1{font-size:54px}.keys{display:none}}</style>
+<style>body #hud,body .scr{--top:max(16px,calc(env(safe-area-inset-top) + 8px));padding-top:max(16px,calc(env(safe-area-inset-top) + 8px));padding-bottom:max(18px,env(safe-area-inset-bottom))}@media(max-height:740px){#title h1{font-size:56px}#title .panel{gap:9px;padding:12px}}@media all and (display-mode:standalone){#edge i{--round:46px}}</style>
 </head>
 <body>
 <canvas id="c" aria-label="Game view"></canvas>
@@ -36,21 +36,35 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #pause{pointer-events:auto;width:48px;height:48px;border-radius:16px;background:var(--cream);display:grid;place-items:center}
 #meltbox{position:absolute;left:50%;bottom:9%;width:min(260px,64vw);transform:translateX(-50%);text-align:center;color:#fff;font-size:20px;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .2s}
 #meltbox.on{opacity:1}#meltbar{height:18px;border:4px solid var(--ink);border-radius:99px;background:#bfeaf7;overflow:hidden}#meltbar i{display:block;height:100%;width:100%;transform-origin:left;background:#ff6a1f}
-#ticket{position:absolute;right:16px;top:calc(var(--top,14px) + 58px);background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:6px 6px 12px 12px;padding:4px 10px 5px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 8px;max-width:172px;font-size:17px;opacity:0;transform:translateY(-14px);transition:.25s}
+#ticket{position:absolute;right:16px;top:calc(var(--top,14px) + 58px);background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:6px 6px 12px 12px;padding:4px 10px 5px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 8px;max-width:min(250px,64vw);font-size:17px;opacity:0;transform:translateY(-14px);transition:.25s}
 #ticket.on{opacity:1;transform:rotate(1.5deg)}#ticket.new{animation:drop .5s}#ticket.tick{animation:tick .3s}@keyframes drop{0%{transform:translateY(-70px) rotate(8deg)}70%{transform:translateY(8px) rotate(-2deg)}}@keyframes tick{40%{transform:scale(1.18)}}
 #ticket span{display:flex;align-items:center;gap:2px;font-weight:900}#ticket svg{width:28px;height:28px}#ticket small{font:900 13px Nunito,sans-serif;color:var(--red)}
-#carry{width:max-content;margin-top:6px;background:var(--teal);color:#fff;border-radius:99px;padding:3px 13px;font-size:17px}
 #badges{display:flex;gap:6px;margin-top:8px}#badges div{background:var(--cream);border:3px solid var(--ink);border-radius:12px;padding:3px 4px 5px;width:46px}#badges svg{display:block;width:34px;height:32px}#badges i{display:block;height:5px;border-radius:3px;background:var(--teal);transform-origin:left}
-body.slow #hud{box-shadow:inset 0 0 90px 10px #ff9fc0}
+#coins{display:flex;width:max-content;align-items:center;gap:6px}#coins svg{width:22px;height:22px}
+#ticket .slot{position:relative;display:block;width:32px;height:32px;border-radius:9px;background:#eadfcd;padding:2px}#ticket .slot svg{opacity:.55}
+#ticket .slot.got{background:#a9ecbf}#ticket .slot.got svg{opacity:1}#ticket .slot.got::after{content:"";position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;border-radius:50%;background:#158a45 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15'%3E%3Cpath d='M4 8l2.500 2.500L11 5' fill='none' stroke='white' stroke-width='2.200'/%3E%3C/svg%3E")}
+#ticket .slot.no{background:#ffc3ba}#ticket .slot.no svg{opacity:1}#ticket .slot.no::after{content:"";position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;border-radius:50%;background:#d8301f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15'%3E%3Cpath d='M4.500 4.500l6 6M10.500 4.500l-6 6' stroke='white' stroke-width='2.200'/%3E%3C/svg%3E")}
+#card{position:absolute;left:50%;top:27%;width:min(300px,82vw);transform:translate(-50%,-14px) scale(.9);opacity:0;transition:.2s;background:var(--cream);color:var(--ink);border:5px solid var(--ink);border-radius:24px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;text-align:left;font-size:17px;line-height:1.25}
+#card.on{opacity:1;transform:translate(-50%,0)}#card svg{width:58px;height:58px;grid-row:span 2}#card b{font:400 24px/1.05 "Lilita One",Nunito,sans-serif;align-self:end}#card span{align-self:start}
+@property --run{syntax:"<angle>";inherits:false;initial-value:0deg}
+#edge{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;--c:#2fe07a;box-shadow:inset 0 0 26px 1px var(--c)}
+#edge.right{opacity:1}#edge.off{opacity:0!important}#edge.bad{opacity:1;--c:#ff4434}
+#edge i{position:absolute;inset:0;padding:6px;border-radius:var(--round,30px);background:conic-gradient(from var(--run),var(--c) 0 25%,color-mix(in srgb,var(--c) 45%,transparent) 45% 75%,var(--c) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#edge.right i,#edge.bad i{animation:run .9s ease-out both}@keyframes run{from{--run:0deg;opacity:.4}25%{opacity:1}to{--run:360deg;opacity:.85}}
+#wash{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center;opacity:0;background:rgba(47,209,106,.27)}#wash.bad{background:rgba(255,68,52,.26)}#wash svg{width:min(34vw,150px);margin-bottom:22vh}
+#wash.go{animation:wash .75s ease-out both}@keyframes wash{0%{opacity:0}18%{opacity:1}45%{opacity:.85}100%{opacity:0}}
 #say{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:34px;line-height:1.1;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;padding:0 20px;opacity:0}
 #say.pop{animation:pop 1.7s both}@keyframes pop{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.12)}20%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-30px)}}
 </style>
+<div id="wash" aria-hidden="true"><svg viewBox="0 0 100 100"><path id="washmark" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div id="edge" aria-hidden="true"><i></i></div>
 <div id="hud" hidden>
-  <div class="row"><div><div id="score" class="big">0</div><div id="coins" class="big">0 crumbs</div><div id="carry" class="big" hidden></div><div id="badges"></div></div>
-  <div class="row"><div id="lives" role="img" aria-label="Cheese slices left"></div><button id="pause" aria-label="Pause"><svg width="20" height="22" fill="#4a1f1a"><rect width="7" height="22" rx="3"/><rect x="13" width="7" height="22" rx="3"/></svg></button></div></div>
+  <div class="row"><div><div id="score" class="big">0</div><div id="coins" class="big"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 9l10-5 10 5v11l-10 5-10-5z" fill="#ffc93a" stroke="#fff1d8" stroke-width="2" stroke-linejoin="round"/><path d="M4 9l10 5 10-5M14 14v11" fill="none" stroke="#d98f17" stroke-width="2"/><circle cx="9" cy="17" r="2" fill="#d98f17"/><circle cx="19" cy="18" r="1.800" fill="#d98f17"/></svg><span id="cubes" aria-label="Cheese cubes">0</span></div><div id="badges"></div></div>
+  <div class="row"><div id="lives" role="img" aria-label="Lives left"></div><button id="pause" aria-label="Pause"><svg width="20" height="22" fill="#4a1f1a"><rect width="7" height="22" rx="3"/><rect x="13" width="7" height="22" rx="3"/></svg></button></div></div>
   <div id="ticket"></div>
+  <div id="card" aria-live="polite"></div>
   <div id="say" class="big" aria-live="polite"></div>
-  <div id="meltbox" class="big"><span id="meltword">Melting!</span><div id="meltbar"><i></i></div></div>
+  <div id="meltbox" class="big"><span id="meltword">Melting! Find ice</span><div id="meltbar"><i></i></div></div>
 </div>
 
 <style>
@@ -65,8 +79,8 @@ body.slow #hud{box-shadow:inset 0 0 90px 10px #ff9fc0}
 .maps button[aria-pressed=true]{background:var(--gold);border-color:var(--ink)}.maps button:disabled{color:#7a5a50;cursor:default}
 .maps small{display:block;font:700 13px/1.3 Nunito,sans-serif;margin-top:3px}
 .xp{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:14px}.xp div{height:14px;border-radius:9px;background:#ecc893;overflow:hidden}.xp i{display:block;height:100%;background:var(--teal);transform-origin:left}
-#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:13px}#stats b{display:block;font-size:22px;line-height:1.1}
-.keys{font-size:15px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:13px}#stats b{display:block;font-size:22px;line-height:1.1}
+.keys{font-size:15px}.link{background:none;min-height:40px;text-decoration:underline;font:900 15px Nunito,sans-serif}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(min-width:800px) and (orientation:landscape){#title{align-items:flex-start;padding:4vh 5vw}#title h1{font-size:clamp(60px,17vh,130px)}}
 .mid{justify-content:center;background:rgba(74,31,26,.45)}
 .mid h2{font-size:38px;line-height:1}.res{font-size:66px;line-height:1;color:var(--red)}
@@ -76,12 +90,12 @@ body.slow #hud{box-shadow:inset 0 0 90px 10px #ff9fc0}
   <div class="panel">
     <button class="go" id="play">Roll!</button>
     <div class="maps" id="maps"></div>
-    <div class="xp"><b class="lv">Level 1</b><div><i class="xb"></i></div><span class="nx"></span></div>
-    <p class="keys">Drag to balance. Swipe up or tap to jump.</p>
+    <div class="xp"><b class="lv">Rank 1</b><div><i class="xb"></i></div><span class="nx"></span></div>
+    <button id="relearn" class="link keys">Replay lessons</button>
   </div>
 </main>
-<section id="paused" class="scr mid" hidden><div class="panel"><h2>Paused</h2><button class="go" id="resume">Keep rolling</button><div class="pair"><button class="sub" id="snd">Sound on</button><button class="sub" id="quit">Menu</button></div></div></section>
-<section id="over" class="scr mid" hidden><div class="panel"><h2 id="oh">All crumbs!</h2><div class="res big" id="os">0</div><p id="ob"></p><div id="stats"></div><div class="xp"><b class="lv">Level 1</b><div><i class="xb"></i></div><span class="nx"></span></div><button class="go" id="again">Roll again</button><button class="sub" id="menu">Menu</button></div></section>
+<section id="paused" class="scr mid" hidden><div class="panel"><h2>Paused</h2><p class="tip">Drag to balance.<br>Tap or swipe up to jump.</p><button class="go" id="resume">Keep rolling</button><div class="pair"><button class="sub" id="snd">Sound on</button><button class="sub" id="quit">Menu</button></div></div></section>
+<section id="over" class="scr mid" hidden><div class="panel"><h2 id="oh">Nice run!</h2><div class="res big" id="os">0</div><p id="ob"></p><div id="stats"></div><div class="xp"><b class="lv">Rank 1</b><div><i class="xb"></i></div><span class="nx"></span></div><button class="go" id="again">Roll again</button><button class="sub" id="menu">Menu</button></div></section>
 
 <script src="three.min.js"></script>
 <script src="sim.js"></script>

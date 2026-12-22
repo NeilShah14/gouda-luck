@@ -70,9 +70,9 @@
 
   /* ---------- maps: add a new one by adding an entry here ---------- */
   const MAPS = {
-    pizza: { name: "Nonna's pizza shop", need: 1, check: ['#d8402f', '#fff1d8'], board: TX.wood, slab: TX.pizza, rim: crust, disc: '#dd4a30', discSpot: '#f0765a', discEdge: edge.pep, chef: 'bear', tops: ['olive', 'basil', 'mushroom'], lifeWord: 'slice',
+    pizza: { name: "Nonna's pizza shop", need: 1, check: ['#d8402f', '#fff1d8'], board: TX.wood, slab: TX.pizza, rim: crust, disc: '#dd4a30', discSpot: '#f0765a', discEdge: edge.pep, chef: 'bear', tops: ['olive', 'basil', 'mushroom', 'pepperoni'],
       sky: [['#ffb566', '#ffe3a8', '#fff0d0', 1.75], ['#ff7f5c', '#ffc27a', '#ffd19a', 1.6], ['#5a2f5e', '#d9655a', '#ffb98a', 1.15], ['#8fd0e8', '#ffe9c4', '#fff6e6', 1.7]] },
-    sushi: { name: 'Midnight sushi bar', need: 3, check: ['#25607a', '#cfeee8'], board: TX.lacquer, slab: TX.rice, rim: edge.nori, disc: '#fffaf2', discSpot: '#5b9bd0', discEdge: M({ color: '#3d78b0' }), chef: 'cat', tops: ['shrimp', 'cucumber', 'egg'], lifeWord: 'piece',
+    sushi: { name: 'Midnight sushi bar', need: 4, check: ['#25607a', '#cfeee8'], board: TX.lacquer, slab: TX.rice, rim: edge.nori, disc: '#fffaf2', discSpot: '#5b9bd0', discEdge: M({ color: '#3d78b0' }), chef: 'cat', tops: ['shrimp', 'cucumber', 'egg', 'avocado'],
       sky: [['#2b4a86', '#f59ab0', '#ffe0e6', 1.5], ['#1d3569', '#7f6fc0', '#d9d4ff', 1.35], ['#3a6fa8', '#ffc9a8', '#fff0e0', 1.65], ['#143a4a', '#4fa3a0', '#d8fff4', 1.4]] },
   };
 
@@ -100,8 +100,8 @@
   const steel = '#dfe5ec', group = (...a) => { const g = new T.Group(); a.forEach(x => g.add(x)); return g; };
   const flameGeo = () => bake([[sph(12, 10), '#ff7a1f', [0, 0.42, 0], [0.3, 0.55, 0.3]], [sph(10, 8), '#ffd23f', [0, 0.32, 0.05], [0.19, 0.38, 0.22]], [sph(8, 6), '#6fc8ff', [0, 0.1, 0], [0.28, 0.12, 0.28]]], glow);
   const OBJ = {
-    coin: () => bake([[cyl(), '#ffe27a', [0, 0, 0], [0.42, 0.24, 0.42], [1.571, 0, 0]], [tor(0.16), '#f7a62b', [0, 0, 0], 0.4], [sph(6, 5), '#eeab2a', [0.14, 0.1, 0.12], 0.09], [sph(6, 5), '#eeab2a', [-0.12, -0.1, 0.12], 0.11]]),
-    heal: () => bake([[new T.CylinderGeometry(1, 1, 1, 12, 1, false, 0, 1), '#ffcf4a', [0, 0, -0.4], [1, 0.5, 1]], [sph(12, 9), '#ff6f91', [-0.2, 0.75, 0], 0.27], [sph(12, 9), '#ff6f91', [0.2, 0.75, 0], 0.27], [cone(4), '#ff6f91', [0, 0.46, 0], [0.4, 0.55, 0.2], [3.1416, 0, 0]]]),
+    /* cheese cubes: the same on every map */
+    coin: () => bake([[rbox(0.14), '#ffd24d', [0, 0, 0], [0.6, 0.6, 0.6]], [box(), '#ffe68f', [0, 0.301, 0], [0.42, 0.02, 0.42]], ...[[0.14, 0.12, 0.31, 0.09], [-0.13, -0.1, 0.31, 0.11], [0.31, -0.1, 0.1, 0.1], [0.31, 0.13, -0.12, 0.08], [-0.31, 0.06, 0.08, 0.11], [-0.31, -0.14, -0.14, 0.07], [0.1, 0.1, -0.31, 0.11], [-0.14, -0.12, -0.31, 0.08]].map(([x, y, z, q]) => [sph(7, 5), '#e39a1c', [x, y, z], [Math.abs(x) > 0.3 ? 0.03 : q, q, Math.abs(z) > 0.3 ? 0.03 : q]])]),
     shaker: () => bake([[cyl(0.8, 1), '#ffffff', [0, 0.75, 0], [0.55, 1.5, 0.55]], [sph(14, 8), steel, [0, 1.5, 0], [0.47, 0.42, 0.47]], ...[[0, 0], [0.16, 0.1], [-0.16, 0.1], [0, -0.17]].map(([x, z]) => [sph(5, 4), '#56616e', [x, 1.9 - Math.abs(x) * 0.2, z], 0.045]), ...face(0.8, 0.5, 0.9)]),
     trap: () => bake([[rbox(), '#d9a066', [0, 0.1, 0], [4.2, 0.2, 1.1]], [box(), '#d8402f', [0, 0.215, 0.1], [3.4, 0.03, 0.2]], ...[-1.4, 0, 1.4].flatMap(x => [[tor(0.13, 3.1416), steel, [x, 0.22, -0.2], [0.5, 0.42, 0.5], [-0.5, 0, 0]], [cone(4), '#ffcf4a', [x, 0.36, 0.28], [0.22, 0.3, 0.22]]])]),
     pend: () => { const g = group(); g.sw = group(bake([[cyl(), '#a07a55', [0, 4.6, 0], [0.05, 7.5, 0.05]], [sph(16, 12), '#b23a2b', [0, 0, 0], [0.62, 0.85, 0.62]], [cyl(0.5, 1), '#e8d3a8', [0, 0.82, 0], [0.26, 0.25, 0.26]], ...[-0.4, 0, 0.4].map(y => [tor(0.05), '#f3e3c0', [0, y, 0], Math.sqrt(1 - (y / 0.85) ** 2) * 0.64, [1.571, 0, 0]]), ...face(0.1, 0.6, 0.95)])); g.sw.position.y = 1.05; g.add(g.sw); return g; },
@@ -125,10 +125,16 @@
     cucumber: [[cyl(), '#3f8f45', [0, 0, 0], [0.36, 0.14, 0.36], [1.571, 0, 0]], [cyl(), '#c9ecb4', [0, 0, 0.02], [0.3, 0.14, 0.3], [1.571, 0, 0]], ...[0, 2.1, 4.2].map(a => [sph(5, 4), '#8fcb7a', [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.09], 0.05])],
     egg: [[rbox(0.2), '#ffd24d', [0, 0, 0], [0.62, 0.42, 0.3]], [rbox(0.2), '#ffe58f', [0, 0, 0.03], [0.44, 0.26, 0.3]], [box(), '#24453a', [0, 0, 0], [0.16, 0.46, 0.34]]],
   };
+  TOPS.pepperoni = [[cyl(1, 1, 16), '#c93a24', [0, 0, 0], [0.38, 0.13, 0.38], [1.571, 0, 0]], [cyl(1, 1, 16), '#e4583c', [0, 0, 0.02], [0.32, 0.13, 0.32], [1.571, 0, 0]], ...[0.4, 2.2, 3.6, 5].map(a => [sph(5, 4), '#ffb199', [Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0.09], 0.05])];
+  TOPS.avocado = [[sph(14, 10), '#4d7a35', [0, 0, 0], [0.32, 0.42, 0.18]], [sph(14, 10), '#dff0a0', [0, 0, 0.05], [0.27, 0.36, 0.16]], [sph(10, 8), '#8a5a34', [0, -0.09, 0.17], [0.13, 0.13, 0.1]]];
   const halo = () => { const m = new T.Mesh(new T.TorusGeometry(0.62, 0.05, 6, 24), new T.MeshBasicMaterial({ color: '#fff' })); return m; };
   for (const k in TOPS) OBJ['top_' + k] = () => { const g = group(bake(at(TOPS[k], 0, 0, 0, 1.45)), halo()); return g; };
   Object.assign(OBJ, {
-    serve: () => { const aw = []; for (let i = 0; i < 6; i++) aw.push([box(), i % 2 ? '#fff1d8' : '#23807b', [-1.25 + i * 0.5, 3.1, 0.25], [0.5, 0.12, 1.3], [0.35, 0, 0]], [sph(8, 6), i % 2 ? '#fff1d8' : '#23807b', [-1.25 + i * 0.5, 2.86, 0.85], [0.25, 0.2, 0.08]]); return bake([[box(), '#7a3f22', [-1.5, 1.6, 0], [0.18, 3.2, 0.18]], [box(), '#7a3f22', [1.5, 1.6, 0], [0.18, 3.2, 0.18]], ...aw, [sph(14, 8), '#ffd24d', [0, 2.5, 0], [0.34, 0.3, 0.34]], [cyl(), '#e0a024', [0, 2.3, 0], [0.4, 0.07, 0.4]], [sph(6, 5), '#fff0b0', [0, 2.22, 0], 0.1], [box(), '#ffe27a', [0, 0.03, 0], [2.6, 0.05, 1.3]], [cone(3), '#23807b', [0, 0.07, 0.1], [0.4, 0.05, 0.4]]]); },
+    /* the counter: posts, awning, one bell, and a floor pad that covers exactly half the track */
+    serve: () => { const aw = []; for (let i = 0; i < 6; i++) aw.push([box(), i % 2 ? '#fff1d8' : '#d8402f', [-1.05 + i * 0.42, 3.15, 0.2], [0.42, 0.14, 1.2], [0.35, 0, 0]], [sph(8, 6), i % 2 ? '#fff1d8' : '#d8402f', [-1.05 + i * 0.42, 2.9, 0.76], [0.21, 0.2, 0.08]]);
+      const g = group(bake([[box(), '#7a3f22', [-1.28, 1.6, 0], [0.16, 3.2, 0.16]], [box(), '#7a3f22', [1.28, 1.6, 0], [0.16, 3.2, 0.16]], ...aw]));
+      g.bell = bake([[sph(16, 10), '#ffd24d', [0, 0, 0], [0.42, 0.38, 0.42]], [cyl(), '#e0a024', [0, -0.22, 0], [0.5, 0.09, 0.5]], [sph(8, 6), '#fff0b0', [0, -0.32, 0], 0.12], [sph(6, 5), '#fff', [-0.14, 0.14, 0.32], 0.07]]); g.bell.position.set(0, 3.75, 0.2);
+      g.pad = new T.Mesh(new T.PlaneGeometry(2.4, 5), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.5, depthWrite: false })); g.pad.rotation.x = -1.571; g.pad.position.set(0, 0.05, 1.2); g.gate = new T.Mesh(new T.PlaneGeometry(2.4, 2.9), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false })); g.gate.position.y = 1.45; g.add(g.bell, g.pad, g.gate); return g; },
     pin: () => { const g = group(); g.b = bake([[cyl(1, 1, 20), '#e0aa66', [0, 0, 0], [0.5, 4.2, 0.5], [0, 0, 1.571]], ...[0, 1.571, 3.1416, 4.712].map(a => [box(), '#c98d4a', [0, Math.cos(a) * 0.48, Math.sin(a) * 0.48], [4, 0.06, 0.1], [a, 0, 0]]), [cyl(), '#a8652f', [-2.5, 0, 0], [0.2, 0.9, 0.2], [0, 0, 1.571]], [cyl(), '#a8652f', [2.5, 0, 0], [0.2, 0.9, 0.2], [0, 0, 1.571]]]); g.b.position.y = 0.5; g.add(g.b, bake([...at(glove(1), -2.75, 0.75, -0.1), ...at(glove(-1), 2.75, 0.75, -0.1)])); return g; },
     cleave: () => { const g = group(); g.fk = bake([[box(), '#e6ebf1', [0, 0.75, 0], [2.1, 1.5, 0.1]], [box(), '#ffffff', [0, 0.06, 0], [2.1, 0.14, 0.05]], [cyl(), '#b9c3cf', [0.75, 1.2, 0], [0.13, 0.12, 0.13], [1.571, 0, 0]], [rbox(0.3), '#7a3f22', [0, 1.75, 0], [1.5, 0.4, 0.34]], ...at(glove(1), 0, 2.05, -0.1)]); g.sh = new T.Mesh(new T.PlaneGeometry(2.2, 1.3), new T.MeshBasicMaterial({ color: '#ff3b2f', transparent: true, opacity: 0.5 })); g.sh.rotation.x = -1.571; g.sh.position.y = 0.04; g.add(g.fk, g.sh); return g; },
     pinch: () => { const g = group(); const st = s => { const h = group(bake([[cyl(0.55, 1, 8), '#d8402f', [s * 2.6, 0.95, 0], [0.2, 5.2, 0.2], [0, 0, s * 1.571]], [cyl(1, 1, 8), '#ffd24d', [s * 1.3, 0.95, 0], [0.19, 0.3, 0.19], [0, 0, 1.571]], [sph(8, 6), '#ff7a66', [0, 0.95, 0], 0.16], [cyl(0.55, 1, 8), '#d8402f', [s * 2.6, 1.75, 0.1], [0.2, 5.2, 0.2], [0, 0, s * 1.571]], [sph(8, 6), '#ff7a66', [0, 1.75, 0.1], 0.16]])); return h; }; g.l = st(-1); g.rr = st(1); g.gl = new T.Mesh(new T.PlaneGeometry(1, 1.3), new T.MeshBasicMaterial({ color: '#8dffb0', transparent: true, opacity: 0.45 })); g.gl.rotation.x = -1.571; g.gl.position.y = 0.04; g.add(g.l, g.rr, g.gl); return g; },
@@ -294,8 +300,10 @@
         case 'coin': this.burst(4, o.x, o.y, z, ['#ffe27a', '#fff'], 2.5, 3, 0.08); break;
         case 'heal': this.burst(18, x, y + 1.2, 0, ['#ff6f91', '#ffcf4a', '#fff'], 4, 6); break;
         case 'splash': this.burst(16, x, 0.5, 0, ['#7fd6ff', '#fff'], 5, 5); break;
-        case 'grab': this.sq = 0.12; this.burst(7, o.x, 1, z, ['#fff', '#ffe27a', '#8dffb0'], 3, 4, 0.09); break;
-        case 'bank': this.burst(26, x, y + 1.4, 0, ['#ffe27a', '#fff', '#23807b', '#ff9fa5'], 5, 7, 0.13); break;
+        case 'grab': this.sq = 0.12; this.burst(e[2] ? 7 : 4, o.x, 1, z, e[2] ? ['#fff', '#ffe27a', '#8dffb0'] : ['#a58d80', '#d8c7ba'], 3, 4, 0.09); break;
+        case 'reject': this.shake = 0.15; this.burst(14, x, y + 1, 0, ['#ff6a5a', '#fff1d8'], 5, 5, 0.13); break;
+        case 'trouble': this.sq = 0.1; break;
+        case 'fixed': this.sq = -0.42; this.burst(18, x, y + 0.9, 0, this.key === 'sushi' ? ['#c9e89a', '#fff'] : ['#bfeeff', '#fff'], 5, 5, 0.12); break;
         case 'served': this.burst(34, x, y + 1.6, 0, ['#ffe27a', '#8dffb0', '#ff9fa5', '#7fd6ff'], 6, 8, 0.14); break;
         case 'drop': this.burst(e[2] * 3, x, y + 0.9, 0, ['#4b3a5e', '#4caf50', '#e9cfae'], 5, 6, 0.15); break;
         case 'block': this.shake = 0.25; this.burst(22, x, y + 0.9, 0, ['#d98a3d', '#f0b765'], 6, 6, 0.17); break;
@@ -312,6 +320,11 @@
       w.stick.forEach((h, i) => { const k = m.stuck[i]; for (const q in h.v) h.v[q].visible = !!k && q === D.tops[k.t]; if (k) { const n = k.side < 0 ? l++ : r++, a = n * 1.9 + (k.side < 0 ? 0.6 : 0); h.position.set(k.side * (0.55 + (n % 2) * 0.12), Math.cos(a) * 0.52, Math.sin(a) * 0.52); h.rotation.y = k.side * 1.571; } });
       w.shell.visible = m.shield; w.shell.rotation.x = -this.roll; w.wrapped.visible = m.wrap > 0 && (m.wrap > 3 || Math.sin(t * 16) > 0); w.wrapped.rotation.x = t * 3;
       if (w.tail) { const k = m.melt; w.tail.visible = k > 0.06; w.tail.scale.set(1, 1, 0.3 + k * 1.1); w.flap.forEach((j, i) => { j.rotation.x = (i ? 0 : -0.35) + Math.sin(t * 13 - i * 0.9) * 0.2; }); }
+      /* one look per state: orange drips = melting, blue drips = slippery, pale glow = being fixed */
+      if (m.wheel === 'cheese' && m.melt > 0.25 && !m.cold && Math.random() < 0.25 + m.melt * 0.3) this.burst(1, m.x + (Math.random() - 0.5) * 0.9, m.y + 0.5, 0.5, '#ffae2b', 0.5, 0.4, 0.17);
+      if (m.slip > 0 && Math.random() < 0.5) this.burst(1, m.x + (Math.random() - 0.5) * 0.9, m.y + 0.7, 0.5, ['#7fd6ff', '#d6f4ff'], 1.6, 1.4, 0.11);
+      if (m.cold && this.key === 'pizza' && m.melt > 0.02 && Math.random() < 0.6) this.burst(1, m.x + (Math.random() - 0.5) * 1.1, m.y + 1.2, 0.3, '#fff', 0.8, 1, 0.09);
+      if (m.boost > 0 && Math.random() < 0.8) this.burst(1, m.x + (Math.random() - 0.5) * 0.7, m.y + 0.5, 0.7, ['#93d15c', '#c9ecb4'], 1, 1.4, 0.16);
       if (m.slow > 0 && Math.random() < 0.2) this.burst(1, m.x + (Math.random() - 0.5) * 6, 1 + Math.random() * 3, -Math.random() * 12, '#ffc0d0', 0.6, 1, 0.09);
     }
 
@@ -326,8 +339,8 @@
         e.visible = true; e.position.set(m.ox(o), 0, -(o.z - s));
         switch (o.type) {
           case 'coin': e.position.y = o.y + Math.sin(t * 3 + o.z) * 0.07; e.rotation.y = t * 2.6 + o.z * 0.3; break;
-          case 'top': e.position.y = 1.05 + Math.sin(t * 4 + o.z) * 0.12; e.rotation.z = Math.sin(t * 3 + o.z) * 0.2; { const nd = m.order && m.order.need[o.t] > 0; e.children[1].material.color.set(nd ? '#8dffb0' : '#ffffff'); e.children[1].scale.setScalar(nd ? 1 + Math.sin(t * 7) * 0.09 : 0.8); } break;
-          case 'serve': e.scale.setScalar(o.rang && m.t - o.rang < 0.5 ? 1 + Math.sin((m.t - o.rang) * 25) * 0.07 : 1); break;
+          case 'top': e.position.y = 1.05 + Math.sin(t * 4 + o.z) * 0.12; e.rotation.z = Math.sin(t * 3 + o.z) * 0.2; { const q = m.order, nd = q && q.easy && m.counts()[o.t] < q.need[o.t]; e.children[1].visible = !!nd; if (nd) { e.children[1].material.color.set('#8dffb0'); e.children[1].scale.setScalar(1.05 + Math.sin(t * 7) * 0.09); } } break;
+          case 'serve': { const st = o.rang ? (o.no ? 'bad' : 'right') : o.z - s < m.speed * 3.2 ? m.status : '', c = st === 'right' ? '#2fd16a' : st === 'bad' ? '#ff4a3a' : '#fff1d8', p = 0.5 + 0.5 * Math.sin(t * 5); e.pad.material.color.set(c); e.gate.material.color.set(c); e.pad.material.opacity = st ? 0.62 + p * 0.14 : 0.32; e.gate.material.opacity = st ? 0.26 + p * 0.1 : 0.1; e.pad.scale.x = e.gate.scale.x = o.r / 1.2; e.bell.rotation.z = st === 'right' ? Math.sin(t * 12) * 0.22 : 0; e.bell.scale.setScalar(st === 'right' ? 1.15 + p * 0.12 : 1); break; }
           case 'pin': e.b.rotation.x = -(s - o.z) * 1.4 + t * 6; break;
           case 'cleave': { const k = m.down(o); e.fk.position.y = (1 - k) * 4.2; e.sh.material.opacity = k > 0.9 ? 0.15 : 0.3 + 0.3 * Math.sin(t * 14); break; }
           case 'pinch': { const k = m.open(o); e.l.position.x = -k; e.rr.position.x = k; e.gl.scale.x = k * 2 - 0.3; break; }
@@ -363,7 +376,7 @@
       H.position.set(m.x, m.y, 0); H.visible = m.mode !== 'dead' && (m.inv <= 0 || Math.sin(m.t * 32) > -0.35);
       this.roll = (this.roll + m.speed * dt / 0.8 * (bub ? 0.3 : 1)) % 6.2832; const vi = clamp(m.lives - 1, 0, 2); this.w.v.forEach((v, i) => { v.visible = i === vi; v.rotation.x = -this.roll; }); this.dress(m, t);
       const me = m.wheel === 'roll' ? m.melt * 0.45 : m.melt, sy = 1 - me * 0.34 - this.sq * 0.35, sx = 1 + me * 0.42 + this.sq * 0.2; this.w.scale.set(sx, sy, sx > 1 ? 1 + me * 0.2 : 1); this.w.position.y = 0.8 * sy; H.rotation.z = this.lean;
-      for (const q of this.w.mats) { q.emissive.set(m.cold ? (this.key === 'sushi' ? '#8a7a30' : '#2f8fc0') : this.w.tint); q.emissiveIntensity = m.cold ? 0.35 : me * (this.w.kind === 'roll' ? 0.9 : 0.55); }
+      for (const q of this.w.mats) { const wet = m.slip > 0.05 && me < 0.2; q.emissive.set(m.cold ? (this.key === 'sushi' ? '#8a7a30' : '#3aa0d8') : wet ? '#2f7fd0' : this.w.tint); q.emissiveIntensity = m.cold ? 0.5 : wet ? m.slip * 0.12 : me * (this.w.kind === 'roll' ? 0.9 : 0.7); q.roughness = wet ? 0.12 : 0.5; }
       if (m.hot && Math.random() < dt * 26) this.burst(1, m.x + (Math.random() - 0.5), 0.5, 0.4, ['#ffcf4a', '#ffb02e'], 1, 1, 0.16);
       const o = this.m, top = 1.6 * sy + 0.04, r = t * 15; o.position.y = top + (air ? 0.08 : Math.abs(Math.sin(r)) * 0.07); o.scale.setScalar(1.08); o.rotation.z = -this.lean * 1.5; o.rotation.x = air ? 0.12 : -0.1;
       o.fl.position.set(-0.2, 0.05 + (air ? 0 : Math.max(0, Math.sin(r)) * 0.17), air ? -0.12 : Math.cos(r) * 0.2); o.fr.position.set(0.2, 0.05 + (air ? 0 : Math.max(0, -Math.sin(r)) * 0.17), air ? 0.12 : -Math.cos(r) * 0.2);
