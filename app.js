@@ -17,7 +17,7 @@
   }
   function button(id, label, before, fn) { const b = document.createElement('button'); b.id = id; b.className = 'sub'; b.textContent = label; before.parentNode.insertBefore(b, before); b.onclick = () => fn(b); return b; }
   const flash = (b, t) => { if (!t) return; const o = b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 1800); };
-  button('brag', 'Challenge a friend', $('menu'), async b => flash(b, await share('I scored ' + $('os').textContent + ' in Gouda Luck. Beat that!')));
+  button('brag', 'Challenge a friend', $('toshop'), async b => flash(b, await share('I scored ' + $('os').textContent + ' in Gouda Luck. Beat that!')));
 
   const row = document.createElement('div'); row.className = 'pair'; const keys = document.querySelector('.keys'); keys.parentNode.insertBefore(row, keys);
   const mark = document.createElement('i'); mark.hidden = true; row.append(mark);
