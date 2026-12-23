@@ -15,8 +15,8 @@
   const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* what goes wrong with each wheel. Burning cheese drips against the clock, a loose roll unrolls with every
-     jump, a sticky donut gets worse the more you steer. One patch of the cure turns up a moment later. */
-  const WHEELS = { cheese: { trouble: 'burn' }, roll: { trouble: 'loose' }, donut: { trouble: 'gum' } };
+     jump, a sticky bowling ball gets worse the more you steer. One patch of the cure turns up a moment later. */
+  const WHEELS = { cheese: { trouble: 'burn' }, roll: { trouble: 'loose' }, ball: { trouble: 'gum' } };
 
   const MAPS = {
     pizza: {
@@ -31,7 +31,7 @@
     },
     /* the bowling alley turns the game round: here you aim. Gutters catch you, so leaving the lane costs a chance, not a heart. */
     bowl: {
-      wheel: 'donut', speed: 10.4, head: 4, rest: 'lane', plain: ['lane'], powers: ['bumpers', 'lucky'],
+      wheel: 'ball', speed: 10.4, head: 4, rest: 'lane', plain: ['lane'], powers: ['bumpers', 'lucky'],
       menu: ['trio', 'rollers', 'soda', 'sweep', 'switch', 'oil', 'hop', 'shoes', 'rail', 'bounce', 'dark'],
       mixes: ['hook', 'league', 'spill'], finale: 'frame',
     },

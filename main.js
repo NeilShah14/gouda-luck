@@ -9,6 +9,8 @@
   /* version 5: cubes are saved from now on. Earlier ones weren't, so returning players start with a share of what their points say they earned.
      Fire, soy, water and dough work differently now, so those are taught once more. */
   if (save.v !== 5) { const old = ['fire', 'soy', 'wave', 'faucet', 'bounce']; Object.assign(save, { v: 5, cubes: Math.min(1500, Math.round(save.xp * 0.35)), own: [], fit: '', who: 'basil', look: {} }); save.seen = save.seen.filter(k => !old.includes(k)); for (const k of old) delete save.learn[k]; for (const k of ['deliver', 'wait']) delete save.hints[k]; }
+  /* the bowling alley now rolls a bowling ball; its old free donut moved to the shop */
+  if (save.look && save.look.bowl === 'berry' && !save.own.includes('bowl:berry')) delete save.look.bowl;
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
   /* two weeks away: every hint gets one more showing */
   if (save.last && Date.now() - save.last > 12096e5) { for (const k in save.learn) save.learn[k].ok = Math.min(1, save.learn[k].ok); for (const k in save.hints) save.hints[k] = Math.min(1, save.hints[k]); }
@@ -92,7 +94,7 @@
   function closeShop() { shop = false; todo = []; dress(); view.setWheel(m.wheel); menu(); show('title'); }
   function shelf() {
     $('purse2').textContent = save.cubes.toLocaleString(); document.querySelectorAll('#shop [data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab)); document.querySelectorAll('#shop [data-who]').forEach(b => b.setAttribute('aria-pressed', b.dataset.who === save.who)); $('who').style.visibility = tab === 'fits' ? '' : 'hidden';
-    let last = ''; todo = []; $('goods').innerHTML = goods().map((g, i) => { const h = g.map && g.map !== last ? `<h3>${{ pizza: 'Cheeses for the pizza shop', sushi: 'Rolls for the sushi bar', bowl: 'Donuts for the bowling alley' }[last = g.map]}</h3>` : ''; const pic = snaps[face(g)]; if (!pic) todo.push([g, i]); return h + `<button data-i="${i}" aria-pressed="${eye && key(eye) === key(g)}" class="${owns(g) ? 'own' : save.cubes >= g.price ? 'can' : ''}"><img alt="" width="150" height="150"${pic ? ` src="${pic}"` : ''}><span>${g.name}</span><small>${using(g) ? 'On' : owns(g) ? 'Yours' : CUBE + g.price.toLocaleString()}</small></button>`; }).join(''); deal();
+    let last = ''; todo = []; $('goods').innerHTML = goods().map((g, i) => { const h = g.map && g.group !== last ? `<h3 data-map="${g.map}">${last = g.group}</h3>` : ''; const pic = snaps[face(g)]; if (!pic) todo.push([g, i]); return h + `<button data-i="${i}" aria-pressed="${eye && key(eye) === key(g)}" class="${owns(g) ? 'own' : save.cubes >= g.price ? 'can' : ''}"><img alt="" width="150" height="150"${pic ? ` src="${pic}"` : ''}><span>${g.name}</span><small>${using(g) ? 'On' : owns(g) ? 'Yours' : CUBE + g.price.toLocaleString()}</small></button>`; }).join(''); deal();
   }
   /* what the button under the shelf says, and what the mouse is trying on */
   function deal() {
@@ -103,7 +105,7 @@
   const CUBE = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 9l10-5 10 5v11l-10 5-10-5z" fill="#ffc93a" stroke="#4a1f1a" stroke-width="2.500" stroke-linejoin="round"/><path d="M4 9l10 5 10-5M14 14v11" fill="none" stroke="#d98f17" stroke-width="2"/></svg>';
   $('goods').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.start(); eye = goods()[b.dataset.i]; Snd.play('land', m); deal(); };
   $('buy').onclick = () => { Snd.start(); const g = eye, fresh = !owns(g); if (fresh) { if (save.cubes < g.price) return; save.cubes -= g.price; save.own.push(key(g)); } if (g.map) save.look[g.map] = g.id; else save.fit = g.id; store(); if (fresh) { Snd.play('level', m); view.burst(40, m.x, m.y + 2, -0.5, ['#ffcf3a', '#ff5fa8', '#4ff0e0', '#fff'], 6, 8, 0.12); } else Snd.play('fixed', m); const y = $('goods').scrollTop; shelf(); $('goods').scrollTop = y; };
-  document.querySelectorAll('#shop [data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; eye = tab === 'fits' ? goods().find(using) : goods().find(g => g.map === save.map && using(g)); shelf(); $('goods').scrollTop = 0; });
+  document.querySelectorAll('#shop [data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; eye = tab === 'fits' ? goods().find(using) : goods().find(g => g.map === save.map && using(g)); shelf(); const h = tab === 'looks' && document.querySelector(`#goods h3[data-map="${save.map}"]`), G = $('goods'); G.scrollTop = h ? h.offsetTop - G.offsetTop - 4 : 0; });
   document.querySelectorAll('#shop [data-who]').forEach(b => b.onclick = () => { save.who = b.dataset.who; store(); shelf(); });
   /* two portraits a frame, so opening the shop never freezes */
   function paint() { for (let k = 0; k < 2 && todo.length; k++) { const [g, i] = todo.shift(), f = face(g); if (!snaps[f]) snaps[f] = view.snap(g.map ? { map: g.map, look: g.id } : { who: save.who, fit: g.id }); const b = document.querySelector(`#goods button[data-i="${i}"] img`); if (b) b.src = snaps[f]; } }
@@ -171,7 +173,7 @@
         else if (e[0] === 'grab') { tip('grab'); if (m.spoiled) tip('clear'); }
         else if (e[0] === 'served') { wash(1); power(k, e[3]); }
         else if (e[0] === 'reject') { wash(0); say('Order cleared. Start again'); }
-        else if (e[0] === 'splash') once('w', 'Slippery!'); else if (e[0] === 'fixed') say(m.wheel === 'roll' ? 'Rolled tight!' : m.wheel === 'donut' ? 'All clean!' : 'Firm again!');
+        else if (e[0] === 'splash') once('w', 'Slippery!'); else if (e[0] === 'fixed') say(m.wheel === 'roll' ? 'Rolled tight!' : m.wheel === 'ball' ? 'All clean!' : 'Firm again!');
         else if (e[0] === 'block') say('Shield saved you!'); else if (e[0] === 'swing') say('Mozzarella rescue!'); else if (e[0] === 'boost') say('Wasabi!'); else if (e[0] === 'bubble') say('Oopsie!'); else if (e[0] === 'dead') over(); } } m.ev.length = 0;
     }
     if (state === 'run') {

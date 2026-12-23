@@ -1,21 +1,28 @@
 /* Gouda Luck: what the shop sells, in price order, and how each outfit is built.
-   Prices are in cheese cubes. A child earns roughly 40 to 110 a run, a practised adult 200 to 500.
+   Prices are in cheese cubes. A child earns roughly 40 to 110 a run, a practised adult 200 to 500, so the cheapest
+   things take about two good runs and the grandest are meant to take months.
    To add an outfit: add a line to FITS and a matching entry in WEAR (b = body, h = head, f = feet; +z is the back, which is what you see while playing). */
 (function (root) {
   const FITS = [
-    ['bow', 'Ribbon bow', 100], ['scarf', 'Cosy scarf', 120], ['chef', 'Tiny chef', 150], ['pizza', 'Pizza delivery', 200], ['rain', 'Raincoat and boots', 300],
-    ['flowers', 'Flower crown', 350], ['sushi', 'Sushi master', 400], ['league', 'Bowling league', 450], ['bee', 'Bumblebee', 600], ['berry', 'Strawberry', 700],
-    ['sleepy', 'Pyjama party', 800], ['tutu', 'Ballerina', 900], ['west', 'Wild west', 1000], ['pirate', 'Pirate', 1200], ['kurta', 'Festival kurta', 1400],
-    ['lehenga', 'Festival lehenga', 1400], ['ninja', 'Cheese knife ninja', 1600], ['mermaid', 'Mermaid', 1800], ['rock', 'Rock star', 2000], ['wizard', 'Little wizard', 2400],
-    ['caped', 'Captain Cheddar', 2800], ['fairy', 'Butterfly', 3200], ['astro', 'Astronaut', 4000], ['dragon', 'Baby dragon', 5000], ['royal', 'Cheese royalty', 8000],
+    ['bow', 'Ribbon bow', 500], ['scarf', 'Cosy scarf', 600], ['chef', 'Tiny chef', 800], ['pizza', 'Pizza delivery', 1000], ['rain', 'Raincoat and boots', 1500],
+    ['flowers', 'Flower crown', 1800], ['sushi', 'Sushi master', 2200], ['league', 'Bowling league', 2600], ['bee', 'Bumblebee', 3200], ['berry', 'Strawberry', 3800],
+    ['sleepy', 'Pyjama party', 4500], ['tutu', 'Ballerina', 5200], ['west', 'Wild west', 6000], ['pirate', 'Pirate', 7000], ['kurta', 'Festival kurta', 8000],
+    ['lehenga', 'Festival lehenga', 8000], ['ninja', 'Cheese knife ninja', 9500], ['mermaid', 'Mermaid', 11000], ['rock', 'Rock star', 12500], ['wizard', 'Little wizard', 13500],
+    ['caped', 'Captain Cheddar', 15500], ['fairy', 'Butterfly', 18000], ['astro', 'Astronaut', 22000], ['dragon', 'Baby dragon', 27000], ['royal', 'Cheese royalty', 35000],
   ].map(([id, name, price]) => ({ id, name, price }));
-  /* wheel looks belong to one map each, because the wheel has to make sense there. Looks never change how it rolls. */
+  /* Wheels belong to one map each, because the wheel has to make sense there: cheese melts, rolls unroll, and anything
+     round will do at the bowling alley. Looks never change how a wheel rolls. The first in each map is free. */
   const LOOKS = {
-    pizza: [['gouda', 'Gouda', 0], ['swiss', 'Swiss', 200], ['blue', 'Blue cheese', 500], ['edam', 'Red wax Edam', 900], ['gold', 'The golden Gouda', 5000]],
-    sushi: [['salmon', 'Salmon roll', 0], ['cucumber', 'Cucumber roll', 200], ['rainbow', 'Rainbow roll', 700], ['dragonroll', 'Gold leaf roll', 2500]],
-    bowl: [['berry', 'Strawberry donut', 0], ['choco', 'Chocolate donut', 200], ['matcha', 'Matcha donut', 700], ['galaxy', 'Galaxy donut', 2500]],
+    pizza: { 'Pizza shop: things that melt': [['gouda', 'Gouda', 0], ['swiss', 'Swiss', 800], ['blue', 'Blue cheese', 2000], ['edam', 'Red wax Edam', 3500], ['coin', 'Chocolate coin', 5000], ['icecream', 'Ice cream sandwich', 7500], ['deepdish', 'Deep dish pizza', 12000], ['gold', 'The golden Gouda', 30000]] },
+    sushi: { 'Sushi bar: things that unroll': [['salmon', 'Salmon roll', 0], ['cucumber', 'Cucumber roll', 800], ['rainbow', 'Rainbow roll', 2500], ['burrito', 'Burrito', 4000], ['cinnamonroll', 'Cinnamon roll', 6000], ['swissroll', 'Strawberry Swiss roll', 9000], ['dragonroll', 'Gold leaf roll', 25000]] },
+    bowl: {
+      'Bowling alley: balls': [['house', 'House ball', 0], ['beach', 'Beach ball', 900], ['melon', 'Watermelon', 2000], ['marble', 'Marble ball', 3500], ['galaxyball', 'Galaxy ball', 9000], ['disco', 'Disco ball', 28000]],
+      'Bowling alley: bagels': [['cinnamon', 'Cinnamon sugar bagel', 1200], ['everything', 'Everything bagel', 1600], ['blueberry', 'Blueberry bagel', 2200], ['chocobagel', 'Frosted chocolate bagel', 3000], ['rainbowbagel', 'Rainbow bagel', 5000], ['lox', 'Salmon and cream cheese bagel', 7000]],
+      'Bowling alley: donuts': [['berry', 'Strawberry sprinkle donut', 1000], ['choco', 'Chocolate sprinkle donut', 1400], ['powder', 'Powdered jelly donut', 2400], ['matcha', 'Matcha donut', 3000], ['maple', 'Maple bacon donut', 5500], ['galaxy', 'Galaxy donut', 15000]],
+      'Bowling alley: more snacks': [['onion', 'Onion ring', 1300], ['cookie', 'Chocolate chip cookie', 1800], ['pretzel', 'Salted pretzel ring', 2600], ['waffle', 'Waffle and syrup', 4000], ['macaron', 'Giant macaron', 6000]],
+    },
   };
-  for (const k in LOOKS) LOOKS[k] = LOOKS[k].map(([id, name, price]) => ({ id, name, price, map: k }));
+  for (const k in LOOKS) LOOKS[k] = Object.entries(LOOKS[k]).flatMap(([group, list]) => list.map(([id, name, price]) => ({ id, name, price, map: k, group })));
   const MICE = [['basil', 'Basil'], ['brie', 'Brie']];
 
   const WEAR = ({ sph, cyl, box, cone, tor, rbox }) => {
