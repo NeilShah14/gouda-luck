@@ -5,7 +5,7 @@
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
   /* what this player has met and learned. Anyone arriving from an older version keeps points, best and maps, and gets the new lessons. */
-  if (save.v !== 3) { let old = 1; while (60 * (old + 1) * old <= save.xp) old++; Object.assign(save, { v: 3, sushi: old >= 3, runs: 0, tickets: 0, short: 0, seen: [], learn: {}, hints: {}, pow: {} }); }
+  if (save.v !== 4) { if (save.v !== 3) { let old = 1; while (60 * (old + 1) * old <= save.xp) old++; save.sushi = old >= 3; } Object.assign(save, { v: 4, map: 'pizza', runs: 0, tickets: 0, short: 0, seen: [], learn: {}, hints: {}, pow: {}, course: 0 }); }
   /* two weeks away: every hint gets one more showing */
   if (save.last && Date.now() - save.last > 12096e5) { for (const k in save.learn) save.learn[k].ok = Math.min(1, save.learn[k].ok); for (const k in save.hints) save.hints[k] = Math.min(1, save.hints[k]); }
   /* rank n starts at 60 * n * (n - 1) xp; a run earns a tenth of its score */
@@ -13,9 +13,9 @@
 
   let view; try { view = new View($('c')); } catch (e) { $('play').textContent = 'This browser has no 3D graphics'; $('play').disabled = true; throw e; }
   const open = k => MAPS[k] && (MAPS[k].need <= level(save.xp) || !!save[k]); if (!open(save.map)) save.map = 'pizza'; view.setMap(save.map); Snd.set(save.snd); $('snd').textContent = save.snd ? 'Sound on' : 'Sound off';
-  let m, state = 'title', acc = 0, last = 0, said = {}, mile = 0;
+  let m, state = 'title', acc = 0, last = 0, said = {};
   const seed = () => (Math.random() * 4294967295) >>> 0;
-  const fresh = o => { for (const e of [...view.live.values()]) view.free(e); view.live.clear(); m = new Sim(seed(), { map: save.map, player: { rank: level(save.xp), runs: save.runs, tickets: save.tickets, seen: save.seen, gentle: save.short >= 3 }, ...o }); view.setWheel(m.wheel); };
+  const fresh = o => { for (const e of [...view.live.values()]) view.free(e); view.live.clear(); m = new Sim(seed(), { map: save.map, player: { runs: save.runs, tickets: save.tickets, seen: save.seen, gentle: save.short >= 3 }, ...o }); view.setWheel(m.wheel); };
   const demo = () => fresh({ god: true, keep: 42, calm: true });
   const show = id => { for (const s of ['title', 'paused', 'over']) $(s).hidden = s !== id; $('hud').hidden = state === 'title'; if (state !== 'run') { $('edge').className = ''; $('card').classList.remove('on'); } };
 
@@ -34,10 +34,16 @@
   const HINT = {
     drag: 'Drag left and right to balance', jump: 'Tap or swipe up to jump', cruise: 'Steer around the shakers', traps: 'Jump over the traps', hop: 'Jump from disc to disc', slices: 'Pick a slice: left or right',
     pend: 'Steer away from the swing', fire: 'Fire melts you. Ice fixes it', baguette: 'Thin path! Small moves', faucet: 'Water makes you slide', bounce: 'The dough bounces you across', forks: 'Stay out of the red rings', sway: 'Land on the moving boards',
-    balls: 'Dodge the rolling meatballs', cutter: 'Steer around the cutter', bridge: 'Keep hopping or it sinks', pin: 'Jump over the rolling pin', cleave: 'Switch sides between chops', toss: 'Ride the tossed pizzas', tray: 'Lean against the slope', knife: 'Thinnest path! Stay in the middle', gauntlet: 'A bit of everything!',
-    belt: 'Arrows push you. Push back', plates: 'Jump from plate to plate', soy: 'Soy unravels you. Mats fix it', pinch: 'Steer through the green gap', wasabi: 'Wasabi makes you fast!', wave: 'Jump over the soy wave', puffer: 'Go around the pufferfish', sticks: 'Thin path! Small moves', boat: 'Lean against the slope', omakase: 'A bit of everything!',
+    balls: 'Dodge the rolling meatballs', cutter: 'Steer around the cutter', bridge: 'Keep hopping or it sinks', pin: 'Jump over the rolling pin', cleave: 'Switch sides between chops', toss: 'Ride the tossed pizzas', tray: 'Lean against the slope', knife: 'Thinnest path! Stay in the middle',
+    belt: 'Arrows push you. Push back', plates: 'Jump from plate to plate', soy: 'Soy unravels you. Mats fix it', pinch: 'Steer through the green gap', wasabi: 'Wasabi makes you fast!', wave: 'Jump over the soy wave', puffer: 'Go around the pufferfish', sticks: 'Thin path! Small moves', boat: 'Lean against the slope',
     order: 'Collect the toppings on your ticket', grab: 'Toppings pull you sideways', deliver: 'Order ready! Roll through the counter', wait: 'Not ready? Steer around the counter', clear: 'Wrong topping! The counter clears it', wrong: 'Careful, only take what is ordered',
   };
+  /* what each challenge is called on the results screen */
+  const CALLED = {
+    cruise: 'salt shakers', traps: 'mousetraps', hop: 'pepperoni hops', slices: 'the sliced pizza', pend: 'the swinging salami', fire: 'burners and ice', baguette: 'the baguette', faucet: 'the leaky faucet', bounce: 'the dough trampoline', forks: 'falling forks', sway: 'the hanging boards', balls: 'runaway meatballs', cutter: 'the pizza cutter', bridge: 'the mozzarella bridge',
+    pin: "the chef's rolling pin", cleave: "the chef's cleaver", toss: 'flying pizzas', tray: 'the tilting tray', knife: 'the knife edge', belt: 'conveyor belts', plates: 'plate hops', soy: 'soy puddles', pinch: 'giant chopsticks', wasabi: 'wasabi', wave: 'the soy wave', puffer: 'the pufferfish', sticks: 'the chopstick beam', boat: 'the tilting boat',
+  }, COURSES = ['', 'Starters', 'Mains', "Chef's specials", 'Dessert'];
+  const menuOf = k => GL.MAPS[k].menu, met = k => menuOf(k).filter(q => save.seen.includes(q)).length;
   const needs = k => { const l = save.learn[k]; return !l || l.ok < 2 || l.bad >= 2; };
   const tip = k => { const n = save.hints[k] || 0; if (n < 2 && !said['t_' + k]) { said['t_' + k] = 1; save.hints[k] = n + 1; say(HINT[k], 1); } };
   function menu() {
@@ -49,26 +55,29 @@
   }
   $('maps').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; save.map = b.dataset.k; store(); view.setMap(save.map); demo(); menu(); };
 
-  function play() { Snd.start(); fresh({}); $('lives').innerHTML = heart.repeat(3); shown = {}; acc = 0; said = {}; mile = 0; lines = []; sayT = 0; slowT = 0; edge = ''; $('edge').className = ''; $('wash').className = ''; $('card').classList.remove('on'); $('say').classList.remove('pop'); state = 'run'; Snd.music(true); show(''); if (document.activeElement) document.activeElement.blur(); }
+  function play() { Snd.start(); fresh({}); $('lives').innerHTML = heart.repeat(3); shown = {}; acc = 0; said = {}; lines = []; sayT = 0; slowT = 0; edge = ''; $('edge').className = ''; $('wash').className = ''; $('card').classList.remove('on'); $('say').classList.remove('pop'); $('pop').classList.remove('up'); state = 'run'; Snd.music(true); show(''); if (document.activeElement) document.activeElement.blur(); }
   function title() { if (state === 'pause') commit(); state = 'title'; Snd.music(false); demo(); menu(); show('title'); }
   function pause() { if (state !== 'run') return; state = 'pause'; Snd.music(false); show('paused'); }
   function resume() { Snd.start(); Snd.music(true); state = 'run'; last = 0; show(''); }
   /* remember what was learned; a run only counts as the first lesson once the lesson is finished */
   function commit() { if (m.t < 3) return; if (!m.lesson) save.runs++; save.tickets = Math.max(save.tickets, m.tickets); save.last = Date.now(); store(); }
   function over() {
-    state = 'over'; Snd.music(false); const sc = m.score, before = level(save.xp), record = sc > save.best; save.best = Math.max(save.best, sc); save.xp += Math.round(sc / 10); save.short = m.t < 25 ? (save.short || 0) + 1 : 0; commit(); const L = level(save.xp);
+    state = 'over'; Snd.music(false); const sc = m.score, before = level(save.xp), record = sc > save.best; save.best = Math.max(save.best, sc); save.xp += Math.round(sc / 10); save.short = m.t < 25 ? (save.short || 0) + 1 : 0; const far = Math.max(1, m.reached), deep = far > (save.course || 0); save.course = Math.max(save.course || 0, far); commit(); const L = level(save.xp);
     const un = Object.entries(MAPS).find(([k, d]) => d.need > before && d.need <= L && !save[k]); if (L > before) Snd.play('level'); $('edge').className = '';
     $('oh').textContent = un ? 'New map unlocked!' : L > before ? 'Rank ' + L + '!' : record ? 'New best!' : 'Nice run!';
-    $('os').textContent = sc.toLocaleString(); $('ob').textContent = un ? un[1].name + ' is waiting in the menu.' : L > before && L <= 4 ? 'New challenges are on their way.' : `Taken out by ${m.cause}.`;
-    $('stats').innerHTML = [[Math.floor(m.s).toLocaleString(), 'metres'], [m.coins, 'cheese cubes'], [m.orders, m.orders === 1 ? 'order' : 'orders']].map(([a, b]) => `<div><b class="big">${a}</b>${b}</div>`).join(''); menu(); setTimeout(() => state === 'over' && show('over'), 900);
+    $('os').textContent = sc.toLocaleString(); $('ob').textContent = un ? un[1].name + ' is waiting in the menu.' : `Taken out by ${m.cause}.`;
+    { const all = menuOf(m.map), n = met(m.map), nx = all.find(q => !save.seen.includes(q)); $('metline').textContent = nx ? `${n} of ${all.length} kitchen tricks met. Next: ${CALLED[nx]}` : `You reached course ${far}${deep && far > 1 ? ', your furthest yet' : `. Furthest: ${save.course}`}`; $('metbar').hidden = !nx; $('metbar').firstChild.style.transform = `scaleX(${n / all.length})`; }
+    $('stats').innerHTML = [[Math.floor(m.s).toLocaleString(), 'metres'], [m.coins, 'cheese cubes'], [m.orders, m.orders === 1 ? 'order' : 'orders']].map(([a, b]) => `<div><b class="big">${a}</b>${b}</div>`).join(''); menu(); setTimeout(() => state === 'over' && show('over'), 1250);
   }
   $('relearn').onclick = () => { Object.assign(save, { runs: 0, tickets: 0, short: 0, seen: [], learn: {}, hints: {}, pow: {}, map: 'pizza' }); store(); view.setMap('pizza'); demo(); menu(); $('relearn').textContent = 'Lessons are ready. Press Roll!'; setTimeout(() => $('relearn').textContent = 'Replay lessons', 3000); };
   $('play').onclick = $('again').onclick = play; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('menu').onclick = title;
   $('snd').onclick = () => { Snd.start(); save.snd = Snd.toggle(); store(); $('snd').textContent = save.snd ? 'Sound on' : 'Sound off'; };
   /* one message at a time. Hints go first; anything that waits too long is dropped. */
-  let lines = [], sayT = 0, slowT = 0, edge = '';
+  let smashed = 0, lines = [], sayT = 0, slowT = 0, edge = '';
   function say(t, first) { const now = performance.now(); if (first) lines = lines.filter(l => l.first); if (lines.length < 2) lines.push({ t, first, at: now }); }
   function speak(dt) { if (slowT > 0) { sayT = 0; return; } sayT -= dt; if (sayT > 0 || !lines.length) return; const now = performance.now(); let l; while ((l = lines.shift()) && !l.first && now - l.at > 1500); if (!l) return; const e = $('say'); e.textContent = l.t; e.style.animationDuration = l.first ? '2.4s' : '1.5s'; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); sayT = l.first ? 2.3 : 1.3; }
+  /* small score notes beside the wheel: close calls, smashes, a survived rush */
+  function pop(t) { const e = $('pop'); e.textContent = t; e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); }
   const once = (k, t) => { if (!said[k]) { said[k] = 1; say(t); } };
   function wash(ok) { const e = $('wash'); $('washmark').setAttribute('d', ok ? 'M22 54l20 20 38-46' : 'M27 27l46 46M73 27L27 73'); e.className = ok ? '' : 'bad'; void e.offsetWidth; e.classList.add('go'); }
   /* the first two times a power-up is earned, slow down and say what it does */
@@ -109,10 +118,12 @@
         if (state === 'title' || window.__bot) bot(m, STEP); else { const k = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); if (k) m.steer(k * 7.5 * STEP); }
         m.step(); if (state === 'title') m.t = Math.min(m.t, 60); }
       for (const e of m.ev) { view.event(e, m); if (state === 'run') { Snd.play(e[0], m, e[2]); if (navigator.vibrate && e[0] === 'hit') navigator.vibrate(60); const k = e[2];
-        if (e[0] === 'near') { if (e[3] && !save.seen.includes(k)) save.seen.push(k); if (needs(k)) say(HINT[k], 1); }
+        if (e[0] === 'near') { if (menuOf(m.map).includes(k) && !save.seen.includes(k)) save.seen.push(k); if (HINT[k] && !m.rush && needs(k)) say(HINT[k], 1); }
+        else if (e[0] === 'rush') say("Chef's rush!", 1); else if (e[0] === 'rushed') pop('Rush survived! +100'); else if (e[0] === 'big') { lines = []; sayT = 0; say(m.wheel === 'roll' ? 'Jumbo roll! Smash everything!' : 'Big Cheese! Smash everything!', 1); smashed = 0; }
+        else if (e[0] === 'smash') pop('Smash \u00d7' + ++smashed); else if (e[0] === 'close') pop('Close! +15'); else if (e[0] === 'course') say(`Course ${k}${COURSES[k] ? ': ' + COURSES[k] : ''}`, 1);
+        else if (e[0] === 'free') { if (!said.free) { said.free = 1; lines = []; sayT = 0; say('First try is free!', 1); } }
         else if (e[0] === 'passed') { const l = save.learn[k] || (save.learn[k] = { ok: 0, bad: 0 }); l.ok++; l.bad = 0; }
         else if (e[0] === 'lost') { const l = save.learn[k] || (save.learn[k] = { ok: 0, bad: 0 }); l.bad++; }
-        else if (e[0] === 'taught') say('Well done! Now it counts', 1);
         else if (e[0] === 'order') { tip('order'); if (m.order && !m.order.easy) tip('wrong'); }
         else if (e[0] === 'grab') { tip('grab'); if (m.spoiled) tip('clear'); }
         else if (e[0] === 'served') { wash(1); power(k, e[3]); }
@@ -121,10 +132,10 @@
         else if (e[0] === 'block') say('Shield saved you!'); else if (e[0] === 'swing') say('Mozzarella rescue!'); else if (e[0] === 'boost') say('Wasabi!'); else if (e[0] === 'bubble') say('Oopsie!'); else if (e[0] === 'dead') over(); } } m.ev.length = 0;
     }
     if (state === 'run') {
-      speak(real); if (edge !== m.edge) { edge = m.edge; if (edge) $('edge').className = edge; else $('edge').classList.add('off'); const now = k => { const n = lines.length; tip(k); if (lines.length > n || said['t_' + k] === 1) { said['t_' + k] = 2; lines = lines.filter(l => l.t === HINT[k]); if (lines.length) sayT = 0; } }; if (edge === 'right') now('deliver'); else if (edge === 'bad' && !m.spoiled) now('wait'); } const k = Math.floor(m.s / 1000); if (k > mile) { mile = k; say(k + ' km!'); }
+      speak(real); if (edge !== m.edge) { edge = m.edge; if (edge) $('edge').className = edge; else $('edge').classList.add('off'); const now = k => { const n = lines.length; tip(k); if (lines.length > n || said['t_' + k] === 1) { said['t_' + k] = 2; lines = lines.filter(l => l.t === HINT[k]); if (lines.length) sayT = 0; } }; if (edge === 'right') now('deliver'); else if (edge === 'bad' && !m.spoiled) now('wait'); } 
       put('score', m.score.toLocaleString()); $('score').style.fontSize = m.score > 99999 ? '30px' : ''; put('cubes', m.coins.toLocaleString()); ticket(); badges(); if (shown.l !== m.lives) { shown.l = m.lives; [...$('lives').children].forEach((e, i) => e.classList.toggle('off', i >= m.lives)); }
       $('meltbox').classList.toggle('on', m.melt > 0.5 || (m.cold && m.melt > 0.2)); $('meltbar').firstChild.style.transform = `scaleX(${m.melt})`; put('meltword', m.wheel === 'roll' ? (m.cold ? 'Rolling back up' : 'Unraveling! Find a mat') : m.cold ? 'Firming up' : 'Melting! Find ice');
-      Snd.tick(m.speed);
+      Snd.tick(m.speed + m.rushK * 7 + m.big * 4);
     }
     view.draw(m, state === 'pause' ? 0 : dt, state === 'title');
   }

@@ -146,6 +146,14 @@
     pendS: () => { const g = group(); g.sw = group(bake([[cyl(), '#3a2320', [0, 4.6, 0], [0.05, 7.4, 0.05]], [sph(16, 12), '#ff5a3d', [0, 0, 0], [0.66, 0.74, 0.66]], ...[-0.35, 0, 0.35].map(y => [tor(0.03), '#c93a26', [0, y, 0], Math.sqrt(1 - (y / 0.74) ** 2) * 0.67, [1.571, 0, 0]]), [cyl(), '#3a2320', [0, 0.72, 0], [0.32, 0.18, 0.32]], [cyl(), '#3a2320', [0, -0.72, 0], [0.32, 0.18, 0.32]], [cone(6), '#ffd24d', [0, -0.98, 0], [0.14, 0.4, 0.14]], ...face(0.05, 0.64, 1)])); g.sw.position.y = 1.2; g.add(g.sw); return g; },
   });
 
+  /* the fondue pool that makes you huge, and the stacks you get to smash */
+  const pool = (base, light, bub) => { const g = group(bake([[sph(28, 8), base, [0, 0.02, 0], [2.45, 0.09, 1.9]], [sph(16, 6), base, [1.5, 0.02, 1.1], [0.9, 0.07, 0.8]], [sph(16, 6), base, [-1.6, 0.02, -1], [0.85, 0.07, 0.8]], [tor(0.05, 5), light, [0, 0.1, 0], [1.5, 1.1, 0.5], [1.571, 0, 0.5]], [tor(0.07, 4.4), light, [0.1, 0.1, 0.1], [0.8, 0.6, 0.5], [1.571, 0, 2.6]]], glow)); g.b = [[-0.9, 0.5, 0.3], [0.7, -0.6, 0.36], [1.5, 0.7, 0.24], [-0.2, -0.2, 0.42], [-1.6, -0.6, 0.22]].map(([x, z, r]) => { const k = bake([[sph(12, 8), light, [0, 0, 0], r], [sph(6, 5), bub, [-r * 0.3, r * 0.5, r * 0.6], r * 0.2]]); k.position.set(x, 0.05, z); g.add(k); return k; }); g.traverse(o => { o.castShadow = false; }); return g; };
+  Object.assign(OBJ, {
+    pool: () => pool('#ffb81f', '#ffe27a', '#fffbe0'), poolS: () => pool('#f3cf7e', '#fff0c4', '#ffffff'),
+    stack: () => bake([...[0, 1, 2, 3].flatMap(i => [[box(), i % 2 ? '#f0cb9a' : '#e2b57f', [(i % 3 - 1) * 0.06, 0.21 + i * 0.43, 0], [1.3, 0.38, 1.3], [0, (i % 3 - 1) * 0.16, 0]], [box(), '#d8402f', [(i % 3 - 1) * 0.06, 0.21 + i * 0.43, 0.655], [0.55, 0.16, 0.02], [0, (i % 3 - 1) * 0.1, 0]]]), ...at(face(0, 0, 1.1), 0, 1.08, 0.68)]),
+    stackS: () => bake([...[0, 1, 2, 3, 4].flatMap(i => [[cyl(1, 0.6, 20), ['#5b9bd0', '#ff8559', '#fffaf2', '#7cc36a', '#ffd24d'][i], [(i % 3 - 1) * 0.05, 0.18 + i * 0.35, 0], [0.7, 0.32, 0.7]], [cyl(1, 1, 20), '#fffaf2', [(i % 3 - 1) * 0.05, 0.34 + i * 0.35, 0], [0.71, 0.05, 0.71]]]), ...at(face(0, 0, 1), 0, 0.92, 0.62)]),
+  });
+
   /* ---------- the kitchen crew. 8 actions x 6 stations x 4 skies = 192 scenes; a director avoids recent repeats ---------- */
   const ACTIONS = ['toss', 'chop', 'stir', 'sprinkle', 'flip', 'roll', 'wave', 'taste'];
   const HELD = { toss: [[cyl(1, 1, 20), '#f6dfae', [0, 0.35, 0.3], [1.1, 0.14, 1.1]]], chop: [[box(), '#e6ebf1', [0, 0.1, 0.75], [0.14, 0.7, 1.3]], [cyl(), '#7a3f22', [0, 0.2, 0], [0.13, 0.7, 0.13], [1.571, 0, 0]]], stir: [[cyl(), '#a8652f', [0, -0.5, 0.2], [0.09, 2.2, 0.09]], [sph(), '#a8652f', [0, -1.6, 0.2], [0.3, 0.12, 0.3]]], sprinkle: [[cyl(0.8, 1), '#fff', [0, -0.3, 0.2], [0.3, 0.8, 0.3]], [sph(), steel, [0, -0.72, 0.2], [0.27, 0.2, 0.27]]],
@@ -226,7 +234,7 @@
       this.cord = bake([[cyl(1, 1, 8), '#fff4d6', [0, 5, 0], [0.12, 10, 0.12]], [sph(12, 9), '#fff4d6', [0, 0, 0], [0.5, 0.3, 0.4]]]); this.scene.add(this.cord); this.scene.add(this.hero);
       this.bubble = new T.Mesh(sph(24, 18), new T.MeshStandardMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.32, roughness: 0.05 })); this.bubble.scale.setScalar(1.95); this.scene.add(this.bubble);
       this.parts = new T.InstancedMesh(sph(7, 5), new T.MeshStandardMaterial({ roughness: 0.6 }), 90); this.parts.frustumCulled = false; this.P = Array.from({ length: 90 }, () => ({ l: 0 })); this.pi = 0; this.scene.add(this.parts);
-      this.roll = 0; this.lean = 0; this.sq = 0; this.shake = 0; this.kf = 0; this.time = 0; this.camX = 0; this.dm = new T.Object3D(); this.col = new T.Color(); this.wt = 1;
+      this.dead = 0; this.rk = 0; this.roll = 0; this.lean = 0; this.sq = 0; this.shake = 0; this.kf = 0; this.time = 0; this.camX = 0; this.dm = new T.Object3D(); this.col = new T.Color(); this.wt = 1;
       this.setMap('pizza'); this.resize();
     }
     resize() { const w = innerWidth, h = innerHeight; this.R.setPixelRatio(this.pr); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 64 : 50; this.cam.updateProjectionMatrix(); }
@@ -310,7 +318,12 @@
         case 'boost': this.sq = -0.4; this.burst(16, x, 0.5, 0, ['#93d15c', '#c9ecb4'], 5, 6); break;
         case 'snap': this.burst(16, x, y, 0, ['#fff4d6', '#ffe3a0'], 4, 5, 0.16); break;
         case 'hit': case 'melted': this.shake = 0.5; this.sq = 0.45; this.burst(18, x, y + 0.9, 0, m.wheel === 'roll' ? ['#fffaf0', '#23493c', '#ff8559'] : ['#ffcf4a', '#ffe59a', '#f0ad2b'], 5, 6, 0.17); break;
-        case 'dead': this.shake = 0.7; this.burst(30, x, 1.5, 0, ['#ffcf4a', '#ffe59a', '#ff9fa5'], 6, 8, 0.18); break;
+        case 'big': this.sq = -0.6; this.shake = 0.3; this.burst(34, x, 0.6, 0, this.key === 'sushi' ? ['#f3cf7e', '#fff0c4', '#fff'] : ['#ffb81f', '#ffe27a', '#fff'], 8, 9, 0.2); break;
+        case 'small': this.sq = 0.4; this.burst(14, x, 1.4, 0, ['#ffe27a', '#fff'], 5, 5, 0.12); break;
+        case 'smash': this.shake = Math.max(this.shake, 0.16); this.burst(12, o.x, 1, z - 0.6, ['#ffe27a', '#fff', '#e2b57f', '#ff8a5c'], 7, 7, 0.15); break;
+        case 'close': this.burst(6, (x + m.ox(o)) / 2, y + 1, z, ['#fff', '#8dffb0'], 4, 3, 0.08); break;
+        case 'rushed': case 'course': this.burst(26, x, y + 2.4, -3, ['#ffe27a', '#8dffb0', '#ff9fa5', '#7fd6ff'], 7, 7, 0.13); break;
+        case 'dead': this.dead = 0.0001; this.dy = m.y; this.shake = 0.7; this.burst(30, x, 1.5, 0, ['#ffcf4a', '#ffe59a', '#ff9fa5'], 6, 8, 0.18); break;
       }
     }
 
@@ -335,7 +348,8 @@
       for (const k in this.belts) { const b = this.belts[k].offset; if (k === 'beltf') b.y = (-t * 1.4) % 1; else if (k === 'beltb') b.y = (t * 1.4) % 1; else b.x = ((k === 'beltl' ? 1 : -1) * t * 0.8) % 1; }
       for (const o of m.objs) {
         let e = this.live.get(o.id); if (o.hit && 'coin top ball pin wave wasabi'.includes(o.type)) { if (e) e.visible = false; continue; }
-        if (!e) { const ty = o.type === 'top' ? 'top_' + this.D.tops[o.t] : o.type === 'pend' && this.key === 'sushi' ? 'pendS' : o.type, p = this.objPool[ty]; e = p && p.pop() || OBJ[ty](); e.type = ty; e.visible = true; e.rotation.set(0, 0, 0); e.scale.setScalar(1); this.live.set(o.id, e); w.add(e); }
+        if (o.smash) { if (!e) continue; const q = m.t - o.smash, sd = o.x >= m.x ? 1 : -1; e.visible = q < 0.9; e.position.set(o.x + sd * q * 9, q * 10 - q * q * 13, -(o.z - s) - q * (m.speed + 9)); e.rotation.set(-q * 9, q * 5, -sd * q * 7); continue; }
+        if (!e) { const ty = o.type === 'top' ? 'top_' + this.D.tops[o.t] : this.key === 'sushi' && (o.type === 'pend' || o.type === 'pool' || o.type === 'stack') ? o.type + 'S' : o.type, p = this.objPool[ty]; e = p && p.pop() || OBJ[ty](); e.type = ty; e.visible = true; e.rotation.set(0, 0, 0); e.scale.setScalar(1); this.live.set(o.id, e); w.add(e); }
         e.visible = true; e.position.set(m.ox(o), 0, -(o.z - s));
         switch (o.type) {
           case 'coin': e.position.y = o.y + Math.sin(t * 3 + o.z) * 0.07; e.rotation.y = t * 2.6 + o.z * 0.3; break;
@@ -355,11 +369,13 @@
           case 'fork': { const k = m.down(o); e.fk.position.y = (1 - k) * 4.6 - 0.12; e.sh.material.opacity = k > 0.9 ? 0.25 : 0.45 + 0.4 * Math.sin(t * 14); break; }
           case 'ball': e.b.rotation.x = -(s - o.z) * 1.3 + t * 5; break;
           case 'cutter': e.wh.rotation.z = -(m.ox(o) - o.x) * 1.05; break;
+          case 'pool': e.b.forEach((k, i) => { const u = (t * 0.9 + i * 0.37) % 1; k.scale.setScalar(0.35 + u * 0.75); k.position.y = 0.02 + u * 0.12; }); break;
+          case 'stack': e.scale.y = 1 + Math.sin(t * 7 + o.z) * 0.03; break;
           case 'trap': if (o.hit) e.rotation.x = Math.sin(t * 30) * 0.06; break;
         }
       }
       /* the crew: one chef roughly every 30 metres, on alternating sides, each with a scene we haven't used lately */
-      this.chefs.forEach((c, i) => { const Q = 31, b = Math.floor((s - 12) / Q), sl = b + ((i - b) % 4 + 4) % 4; if (c.slot !== sl) { c.slot = sl; let a, q, key, n = 0; do { a = (Math.random() * 8) | 0; q = (Math.random() * 6) | 0; key = a * 6 + q; } while (this.recent.includes(key) && ++n < 40); this.recent.push(key); if (this.recent.length > 24) this.recent.shift(); c.action = ACTIONS[a]; for (const k in c.held) c.held[k].visible = k === c.action; c.st.forEach((k, j) => k.visible = j === q); const sd = sl % 2 ? 1 : -1; c.position.x = sd * 9.6; c.by = -5.2; c.rotation.y = -sd * 0.62; c.scale.setScalar(1.75); } c.position.z = -(sl * Q + 14 - s); c.visible = !title && c.position.z > -118; if (c.visible) act(c, t + c.ph); });
+      this.rk = lerp(this.rk, title ? 0 : m.rushK, 1 - Math.exp(-6 * dt)); this.chefs.forEach((c, i) => { c.ph += dt * this.rk * 1.3; const Q = 31, b = Math.floor((s - 12) / Q), sl = b + ((i - b) % 4 + 4) % 4; if (c.slot !== sl) { c.slot = sl; let a, q, key, n = 0; do { a = (Math.random() * 8) | 0; q = (Math.random() * 6) | 0; key = a * 6 + q; } while (this.recent.includes(key) && ++n < 40); this.recent.push(key); if (this.recent.length > 24) this.recent.shift(); c.action = ACTIONS[a]; for (const k in c.held) c.held[k].visible = k === c.action; c.st.forEach((k, j) => k.visible = j === q); const sd = sl % 2 ? 1 : -1; c.position.x = sd * 9.6; c.by = -5.2; c.rotation.y = -sd * 0.62; c.scale.setScalar(1.75); } c.position.z = -(sl * Q + 14 - s); c.visible = !title && c.position.z > -118; if (c.visible) act(c, t + c.ph); });
       /* scenery slots are a function of distance, so there is always more and never a pile-up */
       const G = 7.5, N = this.props.length / 2, back = title ? 40 : 10;
       this.props.forEach((p, i) => { const side = i % 2 ? 1 : -1, j = i >> 1, base = Math.floor((s - back) / G), slot = base + ((j - base) % N + N) % N; if (p.slot !== slot) { p.slot = slot; const h = Math.abs(Math.sin(slot * 12.9898 + side * 4.7) * 43758.5453) % 1, n = p.v.length, w2 = (((slot * 3 + (side > 0 ? 2 : 0)) % n) + n) % n; p.v.forEach((k, a) => k.visible = a === w2); p.position.x = side * (7.4 + h * 4.6); p.position.y = -7; p.rotation.y = -side * (0.25 + h * 0.3); p.b = 1.25 + h * 0.75; p.scale.setScalar(p.b); } p.position.z = -(slot * G - s); p.visible = !this.chefs.some(c => c.visible && c.position.x * side > 0 && Math.abs(c.position.z - p.position.z) < 8.5); p.scale.y = p.b * (1 + Math.sin(t * 5.2 + slot) * 0.035); });
@@ -368,30 +384,39 @@
 
       /* light drifts from lunch to sunset to evening and round again, just under every three minutes */
       const c = (m.t / 42) % 4, a = this.D.sky[c | 0], b = this.D.sky[((c | 0) + 1) % 4], k = GL.clamp(((c % 1) - 0.5) * 2, 0, 1);
-      this.scene.fog.color.set(a[1]).lerp(this.col.set(b[1]), k); this.hemi.color.set(a[2]).lerp(this.col.set(b[2]), k).lerp(this.white, 0.5); this.sky.uniforms.a.value.set(a[0]).lerp(this.col.set(b[0]), k); this.sky.uniforms.b.value.copy(this.scene.fog.color); this.hemi.intensity = lerp(a[3], b[3], k) * 1.15; this.sun.color.copy(this.hemi.color); this.sun.intensity = lerp(a[3], b[3], k) * 1.05;
+      this.scene.fog.color.set(a[1]).lerp(this.col.set(b[1]), k); this.hemi.color.set(a[2]).lerp(this.col.set(b[2]), k).lerp(this.white, 0.5); this.sky.uniforms.a.value.set(a[0]).lerp(this.col.set(b[0]), k); this.sky.uniforms.b.value.copy(this.scene.fog.color); this.hemi.intensity = lerp(a[3], b[3], k) * 1.15; { const hot = this.key === 'sushi' ? ['#6a1f6e', '#ff7f9a'] : ['#b3261a', '#ff9458'], q = this.rk * 0.7; this.sky.uniforms.a.value.lerp(this.col.set(hot[0]), q); this.sky.uniforms.b.value.lerp(this.col.set(hot[1]), q); this.scene.fog.color.lerp(this.col, q); } this.sun.color.copy(this.hemi.color); this.sun.intensity = lerp(a[3], b[3], k) * 1.05;
       const cv = title ? 0 : Math.sin(s / 210) * 0.0016 + Math.sin(s / 77) * 0.0006; bend.value.set(cv, -0.0011, 0); this.far.position.y = 21; this.sun.position.z = title ? -14 : 8;
 
       /* hero */
       const H = this.hero, air = !m.ground, bub = m.mode === 'bubble'; this.sq = lerp(this.sq, 0, 1 - Math.exp(-9 * dt)); this.lean = lerp(this.lean, clamp(-m.vx * 0.055 - m.wob * 0.14, -0.6, 0.6), 1 - Math.exp(-12 * dt));
-      H.position.set(m.x, m.y, 0); H.visible = m.mode !== 'dead' && (m.inv <= 0 || Math.sin(m.t * 32) > -0.35);
-      this.roll = (this.roll + m.speed * dt / 0.8 * (bub ? 0.3 : 1)) % 6.2832; const vi = clamp(m.lives - 1, 0, 2); this.w.v.forEach((v, i) => { v.visible = i === vi; v.rotation.x = -this.roll; }); this.dress(m, t);
-      const me = m.wheel === 'roll' ? m.melt * 0.45 : m.melt, sy = 1 - me * 0.34 - this.sq * 0.35, sx = 1 + me * 0.42 + this.sq * 0.2; this.w.scale.set(sx, sy, sx > 1 ? 1 + me * 0.2 : 1); this.w.position.y = 0.8 * sy; H.rotation.z = this.lean;
-      for (const q of this.w.mats) { const wet = m.slip > 0.05 && me < 0.2; q.emissive.set(m.cold ? (this.key === 'sushi' ? '#8a7a30' : '#3aa0d8') : wet ? '#2f7fd0' : this.w.tint); q.emissiveIntensity = m.cold ? 0.5 : wet ? m.slip * 0.12 : me * (this.w.kind === 'roll' ? 0.9 : 0.7); q.roughness = wet ? 0.12 : 0.5; }
+      H.position.set(m.x, m.y, 0); H.visible = m.mode === 'dead' || m.inv <= 0 || Math.sin(m.t * 32) > -0.35;
+      const left = m.bigEnd ? (m.bigEnd - s) / m.speed : 9, B = 1 + 0.95 * m.big * m.big * (3 - 2 * m.big) * (left < 1 ? 0.9 + 0.1 * Math.cos(t * 22) : 1);
+      this.roll = (this.roll + (m.mode === 'dead' ? 0 : m.speed) * dt / 0.8 / B * (bub ? 0.3 : 1)) % 6.2832; const vi = m.big > 0.3 ? 2 : clamp(m.lives - 1, 0, 2); this.w.v.forEach((v, i) => { v.visible = i === vi; v.rotation.x = -this.roll; }); this.dress(m, t);
+      const me = m.wheel === 'roll' ? m.melt * 0.45 : m.melt, sy = 1 - me * 0.34 - this.sq * 0.35, sx = 1 + me * 0.42 + this.sq * 0.2; this.w.scale.set(sx * B, sy * B, (sx > 1 ? 1 + me * 0.2 : 1) * B); this.w.position.y = 0.8 * sy * B; H.rotation.z = this.lean;
+      for (const q of this.w.mats) { const wet = m.slip > 0.05 && me < 0.2; q.emissive.set(m.big > 0.1 ? '#ffae00' : m.cold ? (this.key === 'sushi' ? '#8a7a30' : '#3aa0d8') : wet ? '#2f7fd0' : this.w.tint); q.emissiveIntensity = m.big > 0.1 ? m.big * (0.2 + 0.08 * Math.sin(t * 9)) : m.cold ? 0.5 : wet ? m.slip * 0.12 : me * (this.w.kind === 'roll' ? 0.9 : 0.7); q.roughness = wet ? 0.12 : 0.5; }
       if (m.hot && Math.random() < dt * 26) this.burst(1, m.x + (Math.random() - 0.5), 0.5, 0.4, ['#ffcf4a', '#ffb02e'], 1, 1, 0.16);
-      const o = this.m, top = 1.6 * sy + 0.04, r = t * 15; o.position.y = top + (air ? 0.08 : Math.abs(Math.sin(r)) * 0.07); o.scale.setScalar(1.08); o.rotation.z = -this.lean * 1.5; o.rotation.x = air ? 0.12 : -0.1;
+      if (m.big > 0.5 && Math.random() < dt * 40) this.burst(1, m.x + (Math.random() - 0.5) * 1.8, m.y + Math.random() * 2, 0.9, ['#ffe27a', '#ffb81f', '#fff'], 1.6, 2, 0.15);
+      const o = this.m, top = 1.6 * sy * B + 0.04, r = t * 15; o.position.y = top + (air ? 0.08 : Math.abs(Math.sin(r)) * 0.07); o.scale.setScalar(1.08); o.rotation.z = -this.lean * 1.5; o.rotation.x = air ? 0.12 : -0.1;
       o.fl.position.set(-0.2, 0.05 + (air ? 0 : Math.max(0, Math.sin(r)) * 0.17), air ? -0.12 : Math.cos(r) * 0.2); o.fr.position.set(0.2, 0.05 + (air ? 0 : Math.max(0, -Math.sin(r)) * 0.17), air ? 0.12 : -Math.cos(r) * 0.2);
       const flap = air ? 2.3 + Math.sin(t * 26) * 0.4 : 0.9 + Math.abs(this.lean) * 2.2; o.hl.rotation.z = -flap - this.lean; o.hr.rotation.z = flap - this.lean; o.hl.rotation.x = Math.sin(r) * 0.35; o.hr.rotation.x = -Math.sin(r) * 0.35;
       o.head.rotation.z = Math.sin(r * 0.5) * 0.05 + this.lean * 0.5; o.head.rotation.y = title ? Math.sin(t * 0.7) * 0.25 : -m.vx * 0.04; o.head.position.y = 0.72 - this.sq * 0.12;
       o.tail.rotation.x = -0.5; o.tj.forEach((j, i) => { j.rotation.y = Math.sin(t * 6 - i * 0.7) * 0.24; j.rotation.x = -0.2; });
+      /* losing is meant to be funny: the wheel goes flat, the mouse goes up, and it lands sitting down */
+      if (m.mode === 'dead') {
+        this.dead += dt; const q = this.dead, fell = this.dy < -1, u = Math.min(1, q / 0.85), pop = fell ? 13 * q - 5 * q * q : Math.max(0, 11 * q - 13 * q * q);
+        if (fell) H.position.y = 0; const flat = lerp(1, 0.16, clamp(q * 7, 0, 1)); this.w.scale.set(1.5, flat, 1.45); this.w.position.y = fell ? -4 : 0.8 * flat; this.w.visible = !fell; H.rotation.z = 0; o.position.y = (fell ? -3.4 : 0.3) + pop; o.rotation.set(fell || u < 1 ? -q * 9 : -0.1, u < 1 ? q * 5 : 3.1416, 0); o.hl.rotation.z = -2.4 - Math.sin(t * 30) * 0.5; o.hr.rotation.z = 2.4 + Math.sin(t * 30) * 0.5;
+        if (!fell && u >= 1) { o.hl.rotation.z = -0.5; o.hr.rotation.z = 0.5; o.head.rotation.z = Math.sin(t * 5) * 0.2; if (Math.random() < dt * 9) this.burst(1, m.x + Math.cos(t * 7) * 0.7, o.position.y + 2, Math.sin(t * 7) * 0.5, '#ffe27a', 0.3, 1, 0.13); }
+      } else { this.dead = 0; this.w.visible = true; }
       this.bubble.visible = bub && !m.swing; this.cord.visible = bub && m.swing; this.cord.position.set(m.x, m.y + 3.4, 0); this.cord.rotation.z = Math.sin(t * 4) * 0.12; this.bubble.position.set(m.x, m.y + 1.4, 0); this.bubble.scale.setScalar(1.95 + Math.sin(t * 5) * 0.07);
 
       for (let i = 0; i < this.P.length; i++) { const p = this.P[i]; if (p.l > 0) { p.l -= dt * p.d; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += (p.vz + m.speed * 0.45) * dt; } this.dm.position.set(p.x || 0, p.y || -50, p.z || 0); this.dm.scale.setScalar(p.l > 0 ? p.s * Math.min(1, p.l * 2) : 0.0001); this.dm.updateMatrix(); this.parts.setMatrixAt(i, this.dm.matrix); } this.parts.instanceMatrix.needsUpdate = true;
 
       /* camera */
       const C = this.cam; this.shake = Math.max(0, this.shake - dt); this.wt = title ? 1 : lerp(this.wt, 0, 1 - Math.exp(-3.2 * dt)); const W = this.wt, port = C.aspect < 1; this.camX = lerp(this.camX, m.x * 0.72, 1 - Math.exp(-8 * dt)); const sh = this.shake * 0.5;
-      const gx = this.camX + Math.sin(t * 61) * sh, gy = (port ? 8.6 : 6.6) + m.y * 0.25 * (m.y > 0 ? 1 : 0) + Math.sin(t * 73) * sh, gz = port ? 9.6 : 9, sp = Math.sin(t * 0.35) * 0.5;
+      const gx = this.camX + Math.sin(t * 61) * sh, bg = title ? 0 : B - 1, gy = (port ? 8.6 : 6.6) + bg * 1.7 + m.y * 0.25 * (m.y > 0 ? 1 : 0) + Math.sin(t * 73) * sh, gz = (port ? 9.6 : 9) + bg * 2, sp = Math.sin(t * 0.35) * 0.5;
       C.position.set(lerp(gx, m.x + (port ? 2.9 : 3.8) + sp, W), lerp(gy, (port ? 3.1 : 2.6) + m.y * 0.9, W), lerp(gz, port ? -8 : -5.4, W));
       C.lookAt(lerp(this.camX * 0.9, m.x + (port ? 0 : 0.7), W), lerp(port ? 0.6 : 0.9, (port ? 0.95 : 1.4) + m.y * 0.9, W), lerp(-9.5, 0, W));
+      this.kick = lerp(this.kick || 0, title ? 0 : this.rk * 5 + bg * 3 + (m.boost > 0 ? 5 : 0), 1 - Math.exp(-5 * dt)); const fv = (port ? 64 : 50) + this.kick; if (Math.abs(fv - C.fov) > 0.02) { C.fov = fv; C.updateProjectionMatrix(); }
       this.R.render(this.scene, C);
     }
   }
