@@ -13,7 +13,7 @@
   /* Wheels belong to one map each, because the wheel has to make sense there: cheese melts, rolls unroll, and anything
      round will do at the bowling alley. Looks never change how a wheel rolls. The first in each map is free. */
   const LOOKS = {
-    pizza: { 'Pizza shop: things that melt': [['gouda', 'Gouda', 0], ['swiss', 'Swiss', 800], ['blue', 'Blue cheese', 2000], ['edam', 'Red wax Edam', 3500], ['coin', 'Chocolate coin', 5000], ['icecream', 'Ice cream sandwich', 7500], ['deepdish', 'Deep dish pizza', 12000], ['gold', 'The golden Gouda', 30000]] },
+    pizza: { 'Pizza shop: things that melt': [['gouda', 'Gouda', 0], ['swiss', 'Swiss', 800], ['blue', 'Blue cheese', 2000], ['edam', 'Red wax Edam', 3500], ['parmesan', 'Parmesan', 4200], ['coin', 'Chocolate coin', 5000], ['icecream', 'Ice cream sandwich', 7500], ['deepdish', 'Deep dish pizza', 12000], ['gold', 'The golden Gouda', 30000]] },
     sushi: { 'Sushi bar: things that unroll': [['salmon', 'Salmon roll', 0], ['cucumber', 'Cucumber roll', 800], ['rainbow', 'Rainbow roll', 2500], ['burrito', 'Burrito', 4000], ['cinnamonroll', 'Cinnamon roll', 6000], ['swissroll', 'Strawberry Swiss roll', 9000], ['dragonroll', 'Gold leaf roll', 25000]] },
     bowl: {
       'Bowling alley: balls': [['house', 'House ball', 0], ['beach', 'Beach ball', 900], ['melon', 'Watermelon', 2000], ['marble', 'Marble ball', 3500], ['galaxyball', 'Galaxy ball', 9000], ['disco', 'Disco ball', 28000]],

@@ -21,7 +21,8 @@
   const open = k => MAPS[k] && (MAPS[k].need <= level(save.xp) || !!save[k]); if (!open(save.map)) save.map = 'pizza'; view.setMap(save.map); Snd.set(save.snd); $('snd').textContent = save.snd ? 'Sound on' : 'Sound off';
   let m, state = 'title', acc = 0, last = 0, said = {};
   const seed = () => (Math.random() * 4294967295) >>> 0;
-  const fresh = o => { for (const e of [...view.live.values()]) view.free(e); view.live.clear(); m = new Sim(seed(), { map: save.map, player: { runs: save.runs, tickets: save.tickets, seen: save.seen, gentle: save.short >= 3 }, ...o }); view.setWheel(m.wheel); };
+  const fresh = o => { for (const e of [...view.live.values()]) view.free(e); view.live.clear(); const old = m; view.follow(old); m = new Sim(seed(), { map: save.map, player: { runs: save.runs, tickets: save.tickets, seen: save.seen, gentle: save.short >= 3 }, ...o }); view.setWheel(m.wheel);
+    if (old && old.mode === 'run' && !m.calm) { m.x = m.tx = Math.max(-1, Math.min(1, old.x)); if (old.y > 0.05 && !old.ground) { m.y = old.y; m.vy = old.vy; m.ground = false; } } };
   const demo = () => fresh({ god: true, keep: 42, calm: true }), dress = () => { view.dressUp(save.who, save.fit); view.looks(save.look); };
   const show = id => { for (const s of ['title', 'paused', 'over', 'shop']) $(s).hidden = s !== id; $('hud').hidden = state === 'title'; if (state !== 'run') { $('edge').className = ''; $('card').classList.remove('on'); } };
 
@@ -47,7 +48,7 @@
     balls: 'Dodge the rolling meatballs', cutter: 'Steer around the cutter', bridge: 'Keep hopping or it sinks', pin: 'Jump over the rolling pin', cleave: 'Switch sides between chops', toss: 'Ride the tossed pizzas', tray: 'Lean against the slope', knife: 'Thinnest path! Stay in the middle',
     belt: 'Arrows push you. Push back', plates: 'Jump from plate to plate', soy: 'Soy unrolls you with every jump', paw: 'Dodge the lucky cat', pour: 'Fizz washes your toppings off', spin: 'The tray turns. Steer against it',
     trio: 'Pins are good. Hit them!', rollers: 'Red lane? Ball from behind!', soda: 'Soda is sticky. Steer less', sweep: 'Jump over the sweeper', switch: 'Lane closed! Follow the arrows', oil: 'Aim before the oil', shoes: 'Dodge the stomping shoes', rail: 'Thin rail! Small moves', dark: 'Lights out! Follow the neon', pinch: 'Steer through the green gap', wasabi: 'Wasabi makes you fast!', wave: 'Jump over the soy wave', puffer: 'Go around the pufferfish', sticks: 'Thin path! Small moves', boat: 'Lean against the slope',
-    order: 'Collect the toppings on your ticket', grab: 'Toppings pull you sideways', deliver: 'Order ready! Roll through the counter', wait: 'Not ready? Steer around the counter', clear: 'Wrong topping! The counter clears it', wrong: 'Careful, only take what is ordered', earn: 'No hits, and you earn the fondue', earnB: 'No hits earns you aiming arrows', aim: 'Aim just beside the front pin', out: 'Gutter! Tap to hop out', boxes: 'Smash the boxes with your toppings', road: '',
+    tilt: 'Tilt to steer. Tap to jump', order: 'Collect the toppings on your ticket', grab: 'Toppings pull you sideways', deliver: 'Order ready! Roll through the counter', wait: 'Not ready? Steer around the counter', clear: 'Wrong topping! The counter clears it', wrong: 'Careful, only take what is ordered', earn: 'No hits, and you earn the fondue', earnB: 'No hits earns you aiming arrows', aim: 'Aim just beside the front pin', out: 'Gutter! Tap to hop out', boxes: 'Smash the boxes with your toppings', road: '',
   };
   /* what each challenge is called on the results screen */
   const CALLED = {
@@ -68,30 +69,30 @@
   }
   $('maps').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; save.map = b.dataset.k; store(); view.setMap(save.map); demo(); menu(); };
 
-  function play() { later = null; Snd.start(); fresh({}); $('lives').innerHTML = heart.repeat(3); shown = {}; acc = 0; said = {}; lines = []; sayT = 0; slowT = 0; edge = ''; $('edge').className = ''; $('wash').className = ''; $('card').classList.remove('on'); $('say').classList.remove('pop'); $('pop').classList.remove('up'); state = 'run'; Snd.music(true); show(''); if (document.activeElement) document.activeElement.blur(); }
+  function play() { later = null; Snd.start(); level0(); wake(tilting()); fresh({}); $('lives').innerHTML = heart.repeat(3); shown = {}; acc = 0; said = {}; lines = []; sayT = 0; slowT = 0; edge = ''; $('edge').className = ''; $('wash').className = ''; $('card').classList.remove('on'); $('say').classList.remove('pop'); $('pop').classList.remove('up'); state = 'run'; Snd.music(true); show(''); if (document.activeElement) document.activeElement.blur(); }
   /* cubes go into the purse as soon as a run stops for any reason, and only once */
   function bank() { if (state === 'title' || !m || m.calm) return; const n = m.coins - (m.banked || 0); if (n) { m.banked = m.coins; save.cubes = Math.max(0, save.cubes + n); store(); } }
   function title() { bank(); if (state === 'pause') commit(); state = 'title'; Snd.music(false); demo(); menu(); show('title'); }
-  function pause() { if (state !== 'run') return; bank(); state = 'pause'; Snd.music(false); show('paused'); }
-  function resume() { Snd.start(); Snd.music(true); state = 'run'; last = 0; show(''); }
+  function pause() { if (state !== 'run') return; bank(); wake(false); state = 'pause'; Snd.music(false); show('paused'); }
+  function resume() { Snd.start(); level0(); wake(tilting()); Snd.music(true); state = 'run'; last = 0; show(''); }
   /* remember what was learned; a run only counts as the first lesson once the lesson is finished */
   function commit() { if (m.t < 3) return; if (!m.lesson) save.runs++; save.tickets = Math.max(save.tickets, m.tickets); save.last = Date.now(); store(); }
   function over() {
-    bank(); state = 'over'; Snd.music(false); const sc = m.score, before = level(save.xp), record = sc > save.best; save.best = Math.max(save.best, sc); save.xp += Math.round(sc / 10); save.short = m.t < 25 ? (save.short || 0) + 1 : 0; const far = Math.max(1, m.reached), deep = far > (save.course || 0); save.course = Math.max(save.course || 0, far); commit(); const L = level(save.xp);
+    bank(); wake(false); state = 'over'; Snd.music(false); const sc = m.score, before = level(save.xp), record = sc > save.best; save.best = Math.max(save.best, sc); save.xp += Math.round(sc / 10); save.short = m.t < 25 ? (save.short || 0) + 1 : 0; const far = Math.max(1, m.reached), deep = far > (save.course || 0); save.course = Math.max(save.course || 0, far); commit(); const L = level(save.xp);
     const un = Object.entries(MAPS).find(([k, d]) => d.need > before && d.need <= L && !save[k]); if (L > before) Snd.play('level'); $('edge').className = '';
     $('oh').textContent = un ? 'New map unlocked!' : L > before ? 'Rank ' + L + '!' : record ? 'New best!' : 'Nice run!';
     $('os').textContent = sc.toLocaleString(); $('ob').textContent = un ? un[1].name + ' is open!' : `Taken out by ${m.cause}.`;
     { const all = menuOf(m.map), n = met(m.map), nx = all.find(q => !save.seen.includes(q)); $('metline').textContent = nx ? `${n} of ${all.length} tricks met. Next: ${CALLED[nx]}` : `You reached course ${far}${deep && far > 1 ? ', your furthest yet' : `. Furthest: ${save.course}`}`; $('metbar').hidden = !nx; $('metbar').firstChild.style.transform = `scaleX(${n / all.length})`; }
-    { const nx = SHOP.FITS.find(f => !save.own.includes(f.id)), short = nx ? nx.price - save.cubes : 0; $('wish').innerHTML = !nx ? '' : short > 0 ? `<b>${short.toLocaleString()}</b> more cubes for: ${nx.name}` : `You can buy: ${nx.name}!`; $('toshop').classList.toggle('hot', !!nx && short <= 0); }
+    { const nx = !save.all && SHOP.FITS.find(f => !save.own.includes(f.id)), short = nx ? nx.price - save.cubes : 0; $('wish').parentNode.hidden = !nx; $('wish').innerHTML = !nx ? '' : short > 0 ? `<b>${short.toLocaleString()}</b> more cubes for: ${nx.name}` : `You can buy: ${nx.name}!`; $('toshop').classList.toggle('hot', !!nx && short <= 0); }
     $('stats').innerHTML = [[Math.floor(m.s).toLocaleString(), 'metres'], ['+' + m.coins, 'cheese cubes'], m.map === 'bowl' ? [m.strikeN, m.strikeN === 1 ? 'strike' : 'strikes'] : [m.orders, m.orders === 1 ? 'order' : 'orders']].map(([a, b]) => `<div><b class="big">${a}</b>${b}</div>`).join(''); menu(); setTimeout(() => state === 'over' && show('over'), 1250);
   }
   $('relearn').onclick = () => { Object.assign(save, { runs: 0, tickets: 0, short: 0, seen: [], learn: {}, hints: {}, pow: {}, map: 'pizza' }); store(); view.setMap('pizza'); demo(); menu(); $('relearn').textContent = 'Lessons are ready. Press Roll!'; setTimeout(() => $('relearn').textContent = 'Replay lessons', 3000); };
   /* ---------- the shop: outfits for the mouse, looks for each map's wheel ---------- */
   let shop = false, tab = 'fits', eye = null, snaps = {}, todo = [];
-  const goods = () => tab === 'fits' ? [{ id: '', name: 'Just the mouse', price: 0 }, ...SHOP.FITS] : Object.values(SHOP.LOOKS).flat(), key = g => g.map ? g.map + ':' + g.id : g.id, owns = g => !g.price || save.own.includes(key(g)), using = g => g.map ? (save.look[g.map] || SHOP.LOOKS[g.map][0].id) === g.id : save.fit === g.id;
+  const goods = () => tab === 'fits' ? [{ id: '', name: 'Just the mouse', price: 0 }, ...SHOP.FITS] : Object.values(SHOP.LOOKS).flat(), key = g => g.map ? g.map + ':' + g.id : g.id, owns = g => !g.price || !!save.all || save.own.includes(key(g)), using = g => g.map ? (save.look[g.map] || SHOP.LOOKS[g.map][0].id) === g.id : save.fit === g.id;
   const face = g => g.map ? 'w:' + key(g) : save.who + ':' + g.id;
   function openShop() { if (state !== 'title') title(); shop = true; tab = 'fits'; eye = goods().find(using); show('shop'); shelf(); }
-  function closeShop() { shop = false; todo = []; dress(); view.setWheel(m.wheel); menu(); show('title'); }
+  function closeShop() { shop = false; $('code').hidden = $('gotcode').hidden = true; todo = []; dress(); view.setWheel(m.wheel); menu(); show('title'); }
   function shelf() {
     $('purse2').textContent = save.cubes.toLocaleString(); document.querySelectorAll('#shop [data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab)); document.querySelectorAll('#shop [data-who]').forEach(b => b.setAttribute('aria-pressed', b.dataset.who === save.who)); $('who').style.visibility = tab === 'fits' ? '' : 'hidden';
     let last = ''; todo = []; $('goods').innerHTML = goods().map((g, i) => { const h = g.map && g.group !== last ? `<h3 data-map="${g.map}">${last = g.group}</h3>` : ''; const pic = snaps[face(g)]; if (!pic) todo.push([g, i]); return h + `<button data-i="${i}" aria-pressed="${eye && key(eye) === key(g)}" class="${owns(g) ? 'own' : save.cubes >= g.price ? 'can' : ''}"><img alt="" width="150" height="150"${pic ? ` src="${pic}"` : ''}><span>${g.name}</span><small>${using(g) ? 'On' : owns(g) ? 'Yours' : CUBE + g.price.toLocaleString()}</small></button>`; }).join(''); deal();
@@ -109,8 +110,17 @@
   document.querySelectorAll('#shop [data-who]').forEach(b => b.onclick = () => { save.who = b.dataset.who; store(); shelf(); });
   /* two portraits a frame, so opening the shop never freezes */
   function paint() { for (let k = 0; k < 2 && todo.length; k++) { const [g, i] = todo.shift(), f = face(g); if (!snaps[f]) snaps[f] = view.snap(g.map ? { map: g.map, look: g.id } : { who: save.who, fit: g.id }); const b = document.querySelector(`#goods button[data-i="${i}"] img`); if (b) b.src = snaps[f]; } }
+  /* codes: capitals only. The word itself isn't written here, only its fingerprint. */
+  const print = t => { let a = 0xdeadbeef, b = 0x41c6ce57; for (const c of 'gouda:' + t) { const k = c.charCodeAt(0); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  const CODES = { '1z5o3ausjf8': 'all' };
+  const codeSay = (t, ok) => { $('codemsg').textContent = t; $('codemsg').className = ok ? 'ok' : ''; }, codeBox = on => { $('code').hidden = !on; if (on) { $('codein').value = ''; codeSay(save.all ? 'The whole shop is already yours.' : 'Codes are in CAPITAL letters.', save.all); $('codein').focus(); } else { $('codein').blur(); scrollTo(0, 0); } };
+  function redeem() {
+    const t = $('codein').value.trim(); if (!t) return codeSay('Type a code first.'); const got = CODES[print(t)]; if (!got) { Snd.play('bonk', m); return codeSay(CODES[print(t.toUpperCase())] ? 'So close! Use CAPITAL letters.' : 'That code doesn\u2019t work.'); }
+    save.all = true; store(); Snd.start(); codeBox(false); Snd.play('level', m); view.burst(60, m.x, m.y + 2, -0.5, ['#ffcf3a', '#ff5fa8', '#4ff0e0', '#fff'], 7, 9, 0.13); const y = $('goods').scrollTop; shelf(); $('goods').scrollTop = y; $('gotcode').hidden = false; setTimeout(() => $('gotcode').hidden = true, 2600);
+  }
+  $('codebtn').onclick = () => { Snd.start(); codeBox(true); }; $('codeno').onclick = () => codeBox(false); $('codeform').onsubmit = e => { e.preventDefault(); redeem(); };
   $('toshop0').onclick = $('toshop').onclick = openShop; $('leave').onclick = closeShop;
-  $('play').onclick = $('again').onclick = play; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('menu').onclick = title;
+  $('play').onclick = $('again').onclick = roll; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('menu').onclick = title;
   $('snd').onclick = () => { Snd.start(); save.snd = Snd.toggle(); store(); $('snd').textContent = save.snd ? 'Sound on' : 'Sound off'; };
   /* one message at a time. Hints go first; anything that waits too long is dropped. */
   let smashed = 0, later = null, lines = [], sayT = 0, slowT = 0, edge = '';
@@ -134,14 +144,41 @@
   }
 
   /* ---------- controls ---------- */
+  addEventListener('pointerdown', () => Snd.start(), { capture: true, once: true });
+  /* Steering by tilt. The phone says which way is down; how far that leans to the left or right of how you were holding it
+     when the run began sets how fast the wheel moves sideways. Jumping is the same in both modes. */
+  const tilt = { on: false, seen: 0, a: 0, zero: 0, at: 0, p: 0 }, tilting = () => save.ctl === 'tilt' && tilt.seen > 0, rad = Math.PI / 180;
+  function heard(e) {
+    if (e.beta == null || e.gamma == null) return; const b = e.beta * rad, g = e.gamma * rad, o = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * rad;
+    const side = Math.cos(b) * Math.sin(g) * Math.cos(o) + Math.sin(b) * Math.sin(o), a = Math.asin(Math.max(-1, Math.min(1, side))) / rad, now = performance.now();
+    tilt.a = tilt.seen ? tilt.a + (a - tilt.a) * (1 - Math.exp(-(now - tilt.at) / 35)) : a; tilt.at = now; tilt.seen++;
+  }
+  const level0 = () => { tilt.zero = Math.max(-25, Math.min(25, tilt.a)); tilt.p = 0; };
+  /* two things at once: every degree of lean moves the wheel 4 cm straight away, and holding the lean keeps it moving. Near the side of
+     a track outward moves are gentler, because a wrist is less exact than a thumb. In simulated runs this mix lasted longest across beginners and adults. */
+  const lean = () => { const a = tilt.a - tilt.zero, d = Math.min(16.5, Math.abs(a) - 1.5); if (d <= 0) return [0, 0]; const x = d / 16.5; return [Math.sign(a) * x * (0.6 + 0.4 * x) * 7, Math.sign(a) * d * 0.04]; };
+  const tiltSteer = () => { const [v, p] = lean(), g = m.cur; let dx = v * STEP + p - tilt.p; tilt.p = p; if (g && m.ground && !g.par && !g.road && !g.up && !g.side) { const o = m.tx - g.x; if (Math.abs(o) > g.hw - 0.4 && o * dx > 0) dx *= 0.3; } m.steer(dx); };
+  /* iPhones ask the player first, and only straight after a tap. Answers '' when tilt works, or a line saying why not. */
+  async function sensor() {
+    const D = window.DeviceOrientationEvent; if (tilt.seen) return ''; if (!D) return 'This device has no tilt sensor.';
+    if (D.requestPermission) { let a = ''; try { a = await D.requestPermission(); } catch (e) {} if (a !== 'granted') return 'To use tilt, close the game, open it again and tap Allow.'; }
+    if (!tilt.on) { tilt.on = true; addEventListener('deviceorientation', heard); } for (let i = 0; i < 16 && !tilt.seen; i++) await new Promise(f => setTimeout(f, 50));
+    return tilt.seen ? '' : 'No tilt sensor answered, so thumb steering is on.';
+  }
+  let noteT = 0; const note = t => { $('ctlnote').textContent = t; $('ctlnote').hidden = !t; clearTimeout(noteT); if (t) noteT = setTimeout(() => note(''), 7000); };
+  const mode = k => { save.ctl = k; store(); document.querySelectorAll('[data-ctl]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ctl === k)); $('tip').innerHTML = (k === 'tilt' ? 'Tilt left or right to balance.' : 'Drag to balance.') + '<br>Tap or swipe up to jump.'; };
+  document.querySelectorAll('[data-ctl]').forEach(b => b.onclick = async () => { note(''); if (b.dataset.ctl === 'thumb') return mode('thumb'); const why = await sensor(); mode(why ? 'thumb' : 'tilt'); note(why); });
+  let asking = false; async function roll() { if (asking) return; Snd.start(); let why = ''; if (save.ctl === 'tilt') { asking = true; why = await sensor(); asking = false; if (why) mode('thumb'); } if (state === 'run') return; play(); if (why) say('Tilt is off. Use your thumb', 1); else if (tilting()) tip('tilt'); }
+  /* tilting means few touches, so ask the phone not to dim in the middle of a run */
+  let awake = null; const wake = on => { try { if (on && navigator.wakeLock && !awake) navigator.wakeLock.request('screen').then(w => { awake = w; w.onrelease = () => awake = null; }).catch(() => {}); else if (!on && awake) { awake.release().catch(() => {}); awake = null; } } catch (e) {} };
   const fingers = new Map(), keys = {}; const cv = $('c');
   cv.addEventListener('pointerdown', e => { if (state !== 'run') return; try { cv.setPointerCapture(e.pointerId); } catch (x) {} if (fingers.size) m.jump(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), j: fingers.size > 0 }); });
-  cv.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f || state !== 'run') return; const w = Math.min(innerWidth, 520); m.steer((e.clientX - f.x) / w * 9.5); f.x = e.clientX;
+  cv.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f || state !== 'run') return; const w = Math.min(innerWidth, 520); if (!tilting()) m.steer((e.clientX - f.x) / w * 9.5); f.x = e.clientX;
     if (!f.j && f.y0 - e.clientY > 30) { m.jump(); f.j = true; } if (e.clientY > f.y0 || (f.j && e.clientY > f.y + 8)) { f.y0 = e.clientY; f.j = false; } f.y = f.j ? Math.min(f.y, e.clientY) : e.clientY; });
   const up = e => { const f = fingers.get(e.pointerId); if (!f) return; fingers.delete(e.pointerId); if (state === 'run' && e.type === 'pointerup' && !f.j && performance.now() - f.t < 230 && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < 14) m.jump(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('#goods'))) e.preventDefault(); }, { passive: false }); addEventListener('gesturestart', e => e.preventDefault());
-  addEventListener('keydown', e => { if (/^(Arrow| )/.test(e.key) && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); if (e.repeat) return; keys[e.key] = 1; if (state === 'run' && [' ', 'ArrowUp', 'w'].includes(e.key)) m.jump(); if (e.key === 'Escape' || e.key === 'p') state === 'run' ? pause() : state === 'pause' && resume(); });
+  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input')) return; if (/^(Arrow| )/.test(e.key) && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); if (e.repeat) return; keys[e.key] = 1; if (state === 'run' && [' ', 'ArrowUp', 'w'].includes(e.key)) m.jump(); if (e.key === 'Escape' || e.key === 'p') state === 'run' ? pause() : state === 'pause' && resume(); });
   addEventListener('keyup', e => { keys[e.key] = 0; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { bank(); pause(); Snd.sleep(); } last = 0; });
@@ -155,10 +192,10 @@
     if (slowT > 0) { slowT -= real; if (slowT <= 0) $('card').classList.remove('on'); } const dt = slowT > 0 && state === 'run' ? real * 0.25 : real;
     if (state === 'run' || state === 'title') {
       acc += dt; while (acc >= STEP) { acc -= STEP;
-        if (state === 'title' || window.__bot) bot(m, STEP); else { const k = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); if (k) m.steer(k * 7.5 * STEP); }
+        if (state === 'title' || window.__bot) bot(m, STEP); else { const k = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0); if (k) m.steer(k * 7.5 * STEP); else if (tilting()) tiltSteer(); }
         m.step(); if (state === 'title') m.t = Math.min(m.t, 60); }
       for (const e of m.ev) { view.event(e, m); if (state === 'run') { Snd.play(e[0], m, e[2]); if (navigator.vibrate && e[0] === 'hit') navigator.vibrate(60); const k = e[2];
-        if (e[0] === 'near') { if (menuOf(m.map).includes(k) && !save.seen.includes(k)) save.seen.push(k); if (HINT[k] && !m.rush && needs(k)) say(m.map === 'bowl' && k === 'hop' ? 'Hop across the donuts' : HINT[k], 1); }
+        if (e[0] === 'near') { if (menuOf(m.map).includes(k) && !save.seen.includes(k)) save.seen.push(k); if (HINT[k] && !m.rush && needs(k)) say(m.map === 'bowl' && k === 'hop' ? 'Hop across the donuts' : k === 'drag' && tilting() ? 'Tilt left and right to balance' : HINT[k], 1); }
         else if (e[0] === 'rush') { say(RUSH[m.map], 1); tip(m.map === 'bowl' ? 'earnB' : 'earn'); }
         else if (e[0] === 'rushed') { pop(k ? 'Clean rush! +100' : m.map === 'bowl' ? 'Hit! No arrows this time' : 'Hit! No fondue this time'); }
         else if (e[0] === 'big') { lines = []; sayT = 0; say(m.wheel === 'roll' ? 'Jumbo roll! Smash everything!' : 'Big Cheese! Smash everything!', 1); smashed = 0; if (m.objs.some(o => o.type === 'stack' && o.t >= 0)) tip('boxes'); }
@@ -185,7 +222,7 @@
     }
     if (shop && todo.length) paint(); view.draw(m, state === 'pause' ? 0 : dt, state === 'title', shop && tab);
   }
-  function frame(now) { requestAnimationFrame(frame); const raw = last ? (now - last) / 1000 : 0.016; last = now; advance(Math.min(raw, 0.05)); if (raw < 0.2) { frames++; if (raw > 0.024) slow++; } if (frames >= 150) { if (slow > 75) view.slower(); frames = slow = 0; } }
-  dress(); title(); window.__g = { openShop, closeShop, busy: () => state === 'run' || state === 'pause', advance, play, get m() { return m; }, view, save, title, state: () => state };
+  function frame(now) { requestAnimationFrame(frame); const raw = last ? (now - last) / 1000 : 0.016; last = now; if (raw < 0.2) { frames++; if (raw > 0.024) slow++; } if (frames >= 150) { if (slow > 75) view.slower(); frames = slow = 0; } advance(Math.min(raw, 0.05)); }
+  mode(save.ctl === 'tilt' ? 'tilt' : 'thumb'); dress(); title(); window.__g = { tilt, lean, roll, openShop, closeShop, busy: () => state === 'run' || state === 'pause', advance, play, get m() { return m; }, view, save, title, state: () => state };
   if (!/[?&]still/.test(location.search)) requestAnimationFrame(frame);
 })();

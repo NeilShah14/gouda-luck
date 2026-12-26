@@ -13,6 +13,7 @@
 (function (root) {
   const STEP = 1 / 120, WHEEL = 0.38, MAX_SPEED = 25, MAX_STUCK = 8;
   const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const slope = (g, z) => { if (!g.down) return 0; const u = clamp((z - (g.z0 + g.len - g.down)) / g.down, 0, 1); return u * u * (3 - 2 * u); };
 
   /* what goes wrong with each wheel. Burning cheese drips against the clock, a loose roll unrolls with every
      jump, a sticky bowling ball gets worse the more you steer. One patch of the cure turns up a moment later. */
@@ -69,8 +70,8 @@
       this.stuck = []; this.order = null; this.orders = 0; this.orderT = 5;
       this.shield = false; this.string = false; this.wrap = 0; this.slow = 0; this.boost = 0; this.belt = 0; this.swing = false; this.cause = '';
       this.segs = []; this.objs = []; this.ev = []; this.gone = []; this.id = 1;
-      this.genZ = -12; this.cx = 0; this.lessonEnd = 0;
-      if (this.lesson) this.firstLesson(); else { const v = this.speed; this.add(this.cfg.plain[0], 12 + v * (this.calm ? 7 : 3.4), 2.5, 0); this.coinLine(v * 1.1, v * 1.9, -1.1); this.coinLine(v * 2.2, v * 3, 1.1); }
+      this.genZ = -40; this.cx = 0; this.lessonEnd = 0;
+      if (this.lesson) this.firstLesson(); else { const v = this.speed; this.add(this.cfg.plain[0], 40 + v * (this.calm ? 7 : 3.4), 2.5, 0); this.coinLine(v * 1.1, v * 1.9, -1.1); this.coinLine(v * 2.2, v * 3, 1.1); }
       this.fill();
     }
     rnd() { let a = this.seed = (this.seed + 0x6D2B79F5) >>> 0; a = Math.imul(a ^ a >>> 15, a | 1); a ^= a + Math.imul(a ^ a >>> 7, a | 61); return ((a ^ a >>> 14) >>> 0) / 4294967296; }
@@ -103,7 +104,7 @@
     zone(type, z0, z1, lead = 0, o = {}) { this.zones.push({ type, z0, z1, lead, on: false, ...o }); }
     /* the very first seconds: steer, then jump twice. About 8 seconds, and mistakes cost nothing. */
     firstLesson() {
-      const v = this.speed, b = this.cfg.plain[0]; let z = this.genZ; this.add(b, 12 + v * 4.3, 2.6, 0); this.coinLine(v * 1.1, v * 2.2, -1.2); this.coinLine(v * 2.7, v * 3.7, 1.2); this.mark('drag', z);
+      const v = this.speed, b = this.cfg.plain[0]; let z = this.genZ; this.add(b, 40 + v * 4.3, 2.6, 0); this.coinLine(v * 1.1, v * 2.2, -1.2); this.coinLine(v * 2.7, v * 3.7, 1.2); this.mark('drag', z);
       for (let i = 0; i < 2; i++) { z = this.genZ - v * 0.6; this.gap(0.18); this.coinArc(this.genZ - v * 0.5, this.genZ + v * 0.25, 0, 0, 1.1); this.add(b, v * (i ? 1.2 : 2), 2.5, 0); this.mark('jump', z); }
       this.lessonEnd = this.genZ;
     }
@@ -241,8 +242,9 @@
     vel(o) { return o.type === 'ball' ? 4 : o.type === 'pin' || o.type === 'sweep' ? 3 : o.type === 'wave' ? 4 : 0; }
     segAt(z, x = this.x) { let b = null, bd = 1e9; for (const g of this.segs) if (z >= g.z0 && z <= g.z0 + g.len) { const d = Math.abs(x - g.x) - g.hw; if (d < bd) { bd = d; b = g; } } return b; }
     on(g, x, z) { if (!g || g.snap) return false; let hw = g.hw; if (g.round) { const k = (z - g.z0) / g.len * 2 - 1; hw *= Math.sqrt(Math.max(0, 1 - k * k * k * k)); } return Math.abs(x - g.x) <= hw + 0.12; }
+    /* how far down its ramp a high shelf has come at z: 0 on the flat, 1 at the bottom, easing in and out */
     /* height of a piece of track under x: tossed pizzas bob, trays tilt, cheese bridges sag */
-    gh(g, x = this.x) { return !g ? 0 : g.up ? g.up : g.bob ? g.bob * (0.5 + 0.5 * Math.sin(this.t * 2.2 + g.ph)) : g.tilt ? (x - g.x) * Math.tan(g.a) : g.load ? -g.load * 0.8 : 0; }
+    gh(g, x = this.x, z = this.s) { return !g ? 0 : g.up ? g.up * (1 - slope(g, z)) : g.bob ? g.bob * (0.5 + 0.5 * Math.sin(this.t * 2.2 + g.ph)) : g.tilt ? (x - g.x) * Math.tan(g.a) : g.load ? -g.load * 0.8 : 0; }
 
     /* ---------- one tick ---------- */
     jump() { this.jumpBuf = 0.14; }
@@ -283,7 +285,7 @@
 
       let seg = this.cur = this.segAt(this.s), slide = false;
       /* two roads: anyone who ends up against the side of the high shelf slides down onto the low road */
-      if (seg && !this.ground && this.vy <= 0) { const lo = seg.up ? seg.low : seg.road ? seg : null; if (lo && this.y < 1.6 && (this.x - lo.x) * lo.sd > lo.hw - 0.1 && Math.abs(this.x - lo.x) < 3.9) { seg = this.cur = lo; slide = true; this.x += (lo.x + lo.sd * (lo.hw - 0.3) - this.x) * Math.min(1, dt * 14); this.tx = this.x; } }
+      if (seg && (seg.up || seg.road) && (this.ground || this.vy <= 0)) { const lo = seg.up ? seg.low : seg, hi = lo.hi, by = hi && this.s >= hi.z0 && this.s <= hi.z0 + hi.len, wall = by ? Math.min(1.6, this.gh(hi) - 0.35) : this.ground ? -9 : 1.6; if (this.y < wall && (this.x - lo.x) * lo.sd > lo.hw - 0.1 && Math.abs(this.x - lo.x) < 3.9) { seg = this.cur = lo; slide = true; this.x += (lo.x + lo.sd * (lo.hw - 0.3) - this.x) * Math.min(1, dt * 14); this.tx = this.x; } }
       /* gutters: they catch the wheel and carry it along. Jump to hop out. */
       if (seg && seg.gut && !this.gut && this.y < 0.05 && this.vy <= 0 && !this.bigEnd) { const off = this.x - seg.x; if (Math.abs(off) > seg.hw + 0.1 && Math.abs(off) < seg.hw + 1.3) { this.gut = Math.sign(off); this.gutters++; this.vy = 0; this.ev.push(['gutter']); } }
       if (this.gut) {
@@ -306,7 +308,7 @@
       this.vx += ((this.tx - this.x) * k - this.vx * c) * dt; this.x += this.vx * dt;
 
       const T = this.air, G = 8 * 1.85 / (T * T);
-      if (this.ground) { if (!sup) { this.ground = false; this.coyote = this.pl.gentle || this.pl.runs < 4 ? 0.2 : 0.13; } else { this.y = h; if (seg.kind === 'bridge') { seg.load += dt / 1.45; if (seg.load >= 1) { seg.snap = 1; this.ev.push(['snap', seg]); } } } }
+      if (this.ground) { if (!sup) { this.ground = false; this.coyote = this.pl.gentle || this.pl.runs < 4 ? 0.2 : 0.13; } else if (this.y - h > 0.3) { this.ground = false; this.vy = 0; this.coyote = 0; } else { this.y = h; if (seg.kind === 'bridge') { seg.load += dt / 1.45; if (seg.load >= 1) { seg.snap = 1; this.ev.push(['snap', seg]); } } } }
       if (!this.ground) this.coyote -= dt;
       if (this.jumpBuf > 0 && (this.ground || this.coyote > 0)) { this.vy = G * T / 2 * (1 - this.melt * 0.12); if (this.trouble === 'loose') { this.melt = Math.max(this.melt, Math.min(this.cap, this.melt + lerp(0.15, 0.22, this.diff))); this.ev.push(['peel']); } this.ground = false; this.coyote = 0; this.jumpBuf = 0; this.ev.push(['jump']); }
       if (!this.ground) {
@@ -478,7 +480,7 @@
     bounce(v, d) {
       const x = this.nextX(), z = this.genZ, L = v * 1.35, sd = this.pick([-1, 1]), up = 2.4; this.add(this.cfg.plain[0], L, 2.4, x, { gut: false });
       this.ob('dough', z + L - 1.5, { x: x + sd * 1.25, r: 1.05, zr: 1.3 }); this.coinLine(z + v * 0.35, z + v * 0.95, x + sd * 1.2);
-      const z2 = this.genZ, R = v * 2.7, low = this.add(this.map === 'bowl' ? 'lanes' : 'board', R, 1.2, x - sd * 1.25, { road: 1, sd }); this.genZ = z2 + v * 0.3; this.add('shelf', R - v * 0.3, 1.2, x + sd * 1.25, { up, low, sd }); this.genZ = z2 + R; this.cx = x;
+      const z2 = this.genZ, down = v * 0.85, R = v * 3.2, low = this.add(this.map === 'bowl' ? 'lanes' : 'board', R, 1.2, x - sd * 1.25, { road: 1, sd }); this.genZ = z2 + v * 0.3; low.hi = this.add('shelf', R - v * 0.3, 1.2, x + sd * 1.25, { up, low, sd, down }); this.genZ = z2 + R; this.cx = x;
       this.ob('trap', z2 + v * 1.1, { x: low.x, r: 1.1, h: 0.45, slim: 1 }); if (d > 0.4) this.ob('trap', z2 + v * 2.05, { x: low.x, r: 1.1, h: 0.45, slim: 1 });
       this.coinLine(z2 + v * 1, z2 + v * 1.9, x + sd * 1.25, up + 0.75); this.ob('gift', z2 + v * 2.2, { x: x + sd * 1.25, up, r: 0.6 }); this.add(this.cfg.plain[0], v * 1.3, 2.5, x);
     },

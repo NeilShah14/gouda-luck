@@ -23,7 +23,11 @@
   const paint = M({ vertexColors: true }), shiny = M({ vertexColors: true, roughness: 0.22, metalness: 0.35 }), glow = new T.MeshBasicMaterial({ vertexColors: true });
   const sph = (w = 14, h = 10) => new T.SphereGeometry(1, w, h), cyl = (a = 1, b = 1, n = 18, h = 1, open = false) => new T.CylinderGeometry(a, b, 1, n, h, open), box = () => new T.BoxGeometry(1, 1, 1), cone = (n = 14) => new T.ConeGeometry(1, 1, n), tor = (t = 0.2, arc = 6.2832, n = 20) => new T.TorusGeometry(1, t, 8, n, arc);
   const rbox = (r = 0.12) => { const s = new T.Shape(), a = 0.5 - r; s.absarc(a, a, r, 0, 1.5708); s.absarc(-a, a, r, 1.5708, 3.1416); s.absarc(-a, -a, r, 3.1416, 4.7124); s.absarc(a, -a, r, 4.7124, 6.2832); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 4 }); g.translate(0, 0, -0.5); return g; };
+  /* the second and later copies of a model reuse the first one's shape, so making one mid-run costs almost nothing */
+  let tape = null, ti = 0; const tapes = {};
+  const copy = (key, make) => { const was = [tape, ti]; tape = tapes[key] || (tapes[key] = []); ti = 0; const e = make(); [tape, ti] = was; return e; };
   function bake(parts, mat = paint) {
+    if (tape && ti < tape.length) { const k = new T.Mesh(tape[ti++], mat); k.castShadow = true; return k; }
     const pos = [], nor = [], col = [], m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), n3 = new T.Matrix3(), v = new T.Vector3(), c = new T.Color();
     for (const [geo, color, p = [0, 0, 0], s = 1, r = [0, 0, 0]] of parts) {
       const g = geo.index ? geo.toNonIndexed() : geo, S = Array.isArray(s) ? s : [s, s, s];
@@ -32,7 +36,7 @@
       for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    const k = new T.Mesh(g, mat); k.castShadow = true; return k;
+    if (tape) { tape.push(g); ti++; } const k = new T.Mesh(g, mat); k.castShadow = true; return k;
   }
   /* a sleepy little face, pointing at the camera (+z) */
   const face = (y, z, s = 1, x = 0) => [[sph(8, 6), '#3a2320', [x - 0.24 * s, y, z], 0.075 * s], [sph(8, 6), '#3a2320', [x + 0.24 * s, y, z], 0.075 * s], [sph(6, 5), '#fff', [x - 0.21 * s, y + 0.03 * s, z + 0.06 * s], 0.025 * s], [sph(6, 5), '#fff', [x + 0.27 * s, y + 0.03 * s, z + 0.06 * s], 0.025 * s],
@@ -120,6 +124,9 @@
     waffle: () => DISC(tex(256, 256, g => { g.fillStyle = '#d9962f'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#b06f1a'; for (let x = 0; x < 7; x++) for (let y = 0; y < 7; y++) g.fillRect(12 + x * 35, 12 + y * 35, 22, 22); g.fillStyle = 'rgba(122,58,10,.75)'; for (const [x, y, r] of [[120, 120, 52], [150, 160, 34], [86, 150, 26]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }, false), bands([['#e0a23c', 22], ['#b06f1a', 20], ['#e0a23c', 22]], g => { g.fillStyle = '#8a4a0c'; for (let i = 0; i < 26; i++) g.fillRect(i * 20, 22, 9, 20); }), '#f0c878', { w: 0.52, bits: [{ c: '#ffe88a', s: [0.16, 0.07, 0.16], u: 0.1, side: 1, r: 0.12, box: 1 }, { c: '#ffe88a', s: [0.16, 0.07, 0.16], u: 0.6, side: -1, r: 0.12, box: 1 }] }),
     macaron: () => DISC(tex(256, 256, g => { g.fillStyle = '#c9a2f0'; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(96, 92, 40, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(0, 0, 0, 0); }, false), bands([['#c9a2f0', 18], ['#b98ae6', 5], ['#fff3e0', 18], ['#b98ae6', 5], ['#c9a2f0', 18]], g => { g.fillStyle = '#d9baf7'; for (let i = 0; i < 64; i++) { g.beginPath(); g.arc(i * 8 + 4, 20, 4, 0, 7); g.fill(); g.beginPath(); g.arc(i * 8 + 4, 44, 4, 0, 7); g.fill(); } }), '#e6d0fa', { dome: '#c9a2f0' }),
     /* pizza shop: other things that melt */
+    /* pale and crumbly inside, with a tan rind that has its name pricked into it in dots, the way real ones do */
+    parmesan: () => DISC(tex(256, 256, g => { g.fillStyle = '#f7e7ae'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 150; i++) { g.globalAlpha = 0.5; g.fillStyle = ['#ecd588', '#fff6d2', '#e4c871'][i % 3]; const x = rr(256), y = rr(256), a = rr(6.28), l = rr(5, 17); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.lineTo(x + Math.cos(a + 1.1) * l * 0.55, y + Math.sin(a + 1.1) * l * 0.55); g.fill(); } g.globalAlpha = 1; g.strokeStyle = '#cda24c'; g.lineWidth = 3; g.lineCap = 'round'; for (const [x, y, a, l] of [[70, 92, 0.5, 46], [150, 66, 1.3, 34], [168, 158, 2.5, 52], [92, 176, 0.1, 40], [122, 126, 2, 26]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 0.5 + 5, y + Math.sin(a) * l * 0.5 - 4); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } g.fillStyle = '#ffffff'; for (let i = 0; i < 34; i++) { g.beginPath(); g.arc(rr(20, 236), rr(20, 236), rr(1.5, 3), 0, 7); g.fill(); } g.strokeStyle = '#d3a04c'; g.lineWidth = 13; g.beginPath(); g.arc(128, 128, 121, 0, 7); g.stroke(); }, false),
+      tex(1024, 128, g => { g.fillStyle = '#d9a853'; g.fillRect(0, 0, 1024, 128); for (let i = 0; i < 50; i++) { g.globalAlpha = 0.16; g.fillStyle = i % 2 ? '#c08a38' : '#f0ca80'; g.beginPath(); g.ellipse(rr(1024), rr(128), rr(14, 50), rr(6, 16), 0, 0, 7); g.fill(); } g.globalAlpha = 1; const c = document.createElement('canvas'); c.width = 128; c.height = 16; const q = c.getContext('2d'); q.font = '900 15px Arial, sans-serif'; q.textBaseline = 'middle'; q.fillText('PARMESAN', 4, 9, 118); const d = q.getImageData(0, 0, 128, 16).data; g.fillStyle = '#7f521b'; for (let k = 0; k < 2; k++) for (let y = 0; y < 16; y++) for (let x = 0; x < 128; x++) if (d[(y * 128 + x) * 4 + 3] > 110) { g.beginPath(); g.arc(k * 512 + x * 4 + 2, 34 + y * 4, 1.75, 0, 7); g.fill(); } }), '#f3dc98'),
     coin: () => DISC(tex(256, 256, g => { g.fillStyle = '#f5b92a'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#ffe68a'; g.lineWidth = 9; for (const r of [112, 92]) { g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } g.fillStyle = '#ffe28a'; g.beginPath(); g.moveTo(74, 164); g.lineTo(182, 164); g.lineTo(182, 128); g.lineTo(74, 112); g.fill(); g.beginPath(); g.moveTo(74, 106); g.lineTo(182, 122); g.lineTo(150, 82); g.fill(); g.fillStyle = '#d9930f'; for (const [x, y, r] of [[104, 142, 9], [146, 148, 11], [140, 104, 6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }, false), tex(512, 64, g => { for (let i = 0; i < 64; i++) { g.fillStyle = i % 2 ? '#ffd45a' : '#d9970f'; g.fillRect(i * 8, 0, 8, 64); } }), '#5a3020', { shine: true, metal: 0.08, w: 0.7 }),
     icecream: () => DISC(tex(256, 256, g => { g.fillStyle = '#4a2a1a'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#2f180e'; for (let r = 30; r < 125; r += 30) for (let i = 0; i < r / 5; i++) { const a = i / (r / 5 | 0) * 6.2832; g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 5, 0, 7); g.fill(); } }, false), bands([['#4a2a1a', 13], ['#ffa9c4', 13], ['#fffaf0', 12], ['#a8714a', 13], ['#4a2a1a', 13]]), '#fff1e0'),
     deepdish: () => DISC(tex(256, 256, g => { g.fillStyle = '#d9963f'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c0341f'; g.beginPath(); g.arc(128, 128, 106, 0, 7); g.fill(); g.fillStyle = '#ffd35c'; for (const [x, y, r] of [[100, 96, 46], [160, 118, 44], [118, 168, 44], [170, 174, 28], [72, 146, 28]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }, false), bands([['#d9963f', 12], ['#e8b05a', 40], ['#d9963f', 12]]), '#ffd35c', { bits: [...many(12, i => ({ c: '#c9301c', s: [0.12, 0.035, 0.12], u: i / 12 + (i % 2) * 0.03, side: i % 2 ? 1 : -1, r: i % 3 ? 0.48 : 0.2 })), ...many(8, i => ({ c: '#4caf50', s: [0.09, 0.025, 0.05], u: i / 8 + 0.06, side: i % 2 ? 1 : -1, r: 0.36 }))] }),
@@ -351,6 +358,22 @@
   }
 
   const HIDE = ['coin', 'top', 'ball', 'pin', 'wave', 'wasabi', 'heart', 'chunk', 'cure', 'gift', 'sweep', 'aim', 'sign'], TWIN = { sushi: { pend: 1, pool: 1, stack: 1, cure: 1, water: 1, shaker: 1 }, bowl: { cure: 1, shaker: 1, trap: 1 } };
+  /* the way down from a high shelf: planks that follow exactly the curve the wheel rolls on. One unit long, 2.4 high; its near end is at z = 0. */
+  const UP = 2.4, fall = u => -UP * u * u * (3 - 2 * u);
+  function rampOf(map, edgeM, railM) {
+    const lay = geo => { const a = geo.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) + fall(-a.getZ(i))); geo.computeVertexNormals(); return geo; }, g = new T.Group();
+    const s = new T.BoxGeometry(2.4, 0.3, 1, 1, 1, 18); s.translate(0, -0.15, -0.5); { const u = s.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) * 3); }
+    const slab = new T.Mesh(lay(s), [edgeM, edgeM, mt(map), edgeM, edgeM, edgeM]); slab.receiveShadow = true; g.add(slab);
+    for (const q of [-1, 1]) { const c = new T.CylinderGeometry(0.13, 0.13, 1, 10, 18); c.rotateX(1.5708); c.translate(q * 1.32, -0.16, -0.5); const k = new T.Mesh(lay(c), railM); k.receiveShadow = true; g.add(k); }
+    g.add(bake([[0.16, -0.82], [0.16, 0.82], [0.42, -0.82], [0.42, 0.82]].map(([u, x]) => [box(), '#8f4c2a', [x, (fall(u) - UP) / 2 - 0.15, -u], [0.18, UP + fall(u), 0.02]])));
+    return g;
+  }
+  /* what each map can show, and how many copies to keep ready */
+  const READY = {
+    pizza: ['board*8 toss*4 box*2 pizza*3 slice*2 knife baguette sway*3 disc*6 bridge shelf stove tray', 'coin*40 water shaker*2 pin*3 fork*3 ball*3 trap*4 serve pool stack*10 cutter dough gift pend*4 cleave*2 flame*3 cure*2 chunk heart'],
+    sushi: ['lacquer*8 tray*2 turn*2 beltl beltr rice*3 sticks*2 plate*9 beltb beltf', 'coin*40 wave*3 wasabi puffer*4 shaker*2 pinch*3 serve pend*4 paw*6 pool stack*10 soy*3 cleave*2 water cure*2 chunk heart'],
+    bowl: ['lane*8 lanes*5 shelf disc*8 rail*2', 'coin*48 shoe*4 dough trap*3 gift roller*7 soda*4 skit*8 shaker*4 serve sweep*3 cure*2 rack*2 aim sign*3 oil*2 chunk heart'],
+  };
   class View {
     constructor(canvas) {
       const R = this.R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -365,12 +388,34 @@
       this.m = makeMouse(); this.dk = 0; this.wheels = { cheese: makeWheel('cheese'), roll: makeWheel('roll'), ball: makeWheel('ball') }; this.w = this.wheels.cheese; this.hero = new T.Group(); this.hero.add(this.m, this.wheels.cheese, this.wheels.roll, this.wheels.ball);
       this.cord = bake([[cyl(1, 1, 8), '#fff4d6', [0, 5, 0], [0.12, 10, 0.12]], [sph(12, 9), '#fff4d6', [0, 0, 0], [0.5, 0.3, 0.4]]]); this.scene.add(this.cord); this.scene.add(this.hero);
       this.bubble = new T.Mesh(sph(24, 18), new T.MeshStandardMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.32, roughness: 0.05 })); this.bubble.scale.setScalar(1.95); this.scene.add(this.bubble);
-      this.parts = new T.InstancedMesh(sph(7, 5), new T.MeshStandardMaterial({ roughness: 0.6 }), 90); this.parts.frustumCulled = false; this.P = Array.from({ length: 90 }, () => ({ l: 0 })); this.pi = 0; this.scene.add(this.parts);
+      this.parts = new T.InstancedMesh(sph(7, 5), new T.MeshStandardMaterial({ roughness: 0.6 }), 90); this.parts.frustumCulled = false; this.P = Array.from({ length: 90 }, () => ({ l: 0 })); this.pi = 0; this.scene.add(this.parts); for (let i = 0; i < 90; i++) this.parts.setColorAt(i, this.white);
       this.dead = 0; this.rk = 0; this.roll = 0; this.lean = 0; this.sq = 0; this.shake = 0; this.kf = 0; this.time = 0; this.camX = 0; this.dm = new T.Object3D(); this.col = new T.Color(); this.wt = 1;
       this.setMap('pizza'); this.resize();
     }
     resize() { const w = innerWidth, h = innerHeight; this.R.setPixelRatio(this.pr); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 64 : 50; this.cam.updateProjectionMatrix(); }
     slower() { if (this.pr > 1) { this.pr = Math.max(1, this.pr - 0.35); this.resize(); } else if (this.R.shadowMap.enabled) { this.R.shadowMap.autoUpdate = false; } }
+
+    kindOf(type, t) { return type === 'top' ? 'top_' + this.D.tops[t] : (TWIN[this.key] || {})[type] ? type + (this.key === 'sushi' ? 'S' : 'B') : type; }
+    /* While the menu is up, build everything a run can show, a little each frame, and draw one of each at the size of a speck.
+       Then nothing is made, uploaded or compiled for the first time in the middle of a run. */
+    stock() {
+      const read = q => q.split(' ').map(x => { const [k, n] = x.split('*'); return [k, +n || 1]; }), [S, O] = READY[this.key].map(read); for (let t = 0; t < this.D.tops.length; t++) O.push(['top', 2, t]);
+      this.todo = []; this.peek = []; const one = [], more = [];
+      for (const [k, n] of S) for (let i = 0; i < n; i++) (i ? more : one).push([0, k]);
+      for (const [k, n, t] of O) { const ty = this.kindOf(k, t), have = (this.objPool[ty] || []).length; for (let i = 0; i < Math.max(1, n - have); i++) (i ? more : one).push([1, ty]); }
+      this.todo = one.concat(more); this.hush = 3;
+    }
+    warm(ms) {
+      for (const e of this.peek) { e.scale.setScalar(1); this.free(e); } this.peek.length = 0; const t0 = performance.now();
+      while (this.todo.length && performance.now() - t0 < ms) {
+        const [ob, k] = this.todo.shift(); let e;
+        if (ob) { const p = this.objPool[k]; e = copy(k, OBJ[k]); e.type = k; if (p && p.length && !this.todo.some(q => q[1] === k)) { p.push(e); continue; } }
+        else e = this.seg({ kind: k, len: 12, hw: k === 'shelf' || k === 'lanes' ? 1.2 : 2.5, gut: k === 'lane', down: 5 }, true);
+        e.visible = true; e.scale.setScalar(0.001); e.position.copy(this.hero.position); e.position.y += 0.8; this.world.add(e); this.peek.push(e);
+      }
+    }
+    /* a new run or menu scene takes over from the old one: the room and the light carry on from where they were */
+    follow(old) { if (old) { this.off = (this.off || 0) + old.s; this.day = ((this.day || 0) + old.t) % 168; } }
 
     /* who is riding, what they wear, and how each map's wheel looks */
     dressUp(who, fit) { if (this.m.who !== who) { this.hero.remove(this.m); this.m = makeMouse(who); this.hero.add(this.m); } if ((this.m.fit || '') !== (fit || '')) wear(this.m, fit); }
@@ -390,7 +435,7 @@
       this.floorT = D.carpet ? TX.carpet : TX.check(...D.check); this.floorT.repeat.set(16, 24); const fg = new T.PlaneGeometry(150, 240, 6, 40); fg.rotateX(-1.5708); const fl = new T.Mesh(fg, M({ map: this.floorT, roughness: 0.9 })); fl.position.set(0, -7, -90); S.add(fl);
       this.props = []; const names = SETS[key], proto = names.map(n => PROPS[n]());
       for (let i = 0; i < 30; i++) { const g = new T.Group(); g.v = proto.map(p => { const k = new T.Mesh(p.geometry, p.material); k.visible = false; g.add(k); return k; }); g.i = i; g.slot = null; S.add(g); this.props.push(g); }
-      this.chefs = []; this.recent = []; for (let i = 0; i < 4; i++) { const c = chef(D.chef); c.slot = null; c.ph = i * 1.7; S.add(c); this.chefs.push(c); }
+      this.chefs = []; this.recent = []; for (let i = 0; i < 4; i++) { const c = copy('chef_' + D.chef, () => chef(D.chef)); c.slot = null; c.ph = i * 1.7; S.add(c); this.chefs.push(c); }
       /* strings of bulbs and pennants overhead */
       this.strings = []; const cols = key === 'bowl' ? ['#ff5fa8', '#ffcf3a', '#37d6c8'] : key === 'pizza' ? ['#d8402f', '#fff1d8', '#3f9a45'] : ['#ff6b4a', '#ffd9e2', '#4fb3bf'];
       const pr = [], bl = []; for (let i = 0; i <= 18; i++) { const x = -14 + i * 1.556, y = 9.5 + (x / 14) ** 2 * 3.2; pr.push([cone(3), cols[i % 3], [x, y - 0.45, 0], [0.5, 0.9, 0.06], [3.1416, 0, 0]], [cyl(1, 1, 5), '#7a4a35', [x, y, 0], [0.035, 1.65, 0.035], [0, 0, 1.571 + x * 0.032]]); if (i % 2) bl.push([sph(8, 6), '#fff0b0', [x, y - 0.2, 0.2], 0.2]); }
@@ -400,18 +445,18 @@
       if (key === 'pizza') { const br = []; for (let i = 0; i <= 12; i++) { const an = i / 12 * 3.1416; br.push([box(), i % 2 ? '#e0764d' : '#cf6440', [Math.cos(an) * 21, Math.sin(an) * 21, 0], [6, 5.3, 4], [0, 0, an]]); } far.add(bake([[cyl(1, 1, 40), '#f7a15f', [0, 0, -3], [31, 2, 31], [1.571, 0, 0]], [cyl(1, 1, 40), '#ff8a2a', [0, 0, -1.8], [20, 1, 20], [1.571, 0, 0]], [cyl(1, 1, 40), '#ffc23d', [0, -3, -1.2], [15, 1, 15], [1.571, 0, 0]], [cyl(1, 1, 40), '#fff0a0', [0, -6, -0.6], [10, 1, 10], [1.571, 0, 0]], ...br], nf)); }
       else if (key === 'bowl') { const pn = pinShape(0, 1).map(([g, c, p, q, r]) => [g, c, [p[0] * 40, p[1] * 40 - 14, 0], [q[0] * 40, q[1] * 40, 1.5], r]); const back = pinShape(0, 1, '#ff5fd0').map(([g, c, p, q, r]) => [g, '#ff5fd0', [p[0] * 40, p[1] * 40 - 14, -2], [q[0] * 40 + 1.4, q[1] * 40 + 1.4, 1], r]); far.add(bake([[cyl(1, 1, 40), '#ffcf3a', [0, 6, -5], [30, 1, 30], [1.571, 0, 0]], [cyl(1, 1, 40), '#ff7fb0', [0, 6, -4], [26, 1, 26], [1.571, 0, 0]], ...back, ...pn, ...face(4, 1.8, 15)], nf)); }
       else far.add(bake([[cyl(1, 1, 44), '#ffd9c9', [0, 14, -3], [22, 1, 22], [1.571, 0, 0]], [cyl(1, 1, 44), '#fff6ec', [0, 14, -2], [19, 1, 19], [1.571, 0, 0]], ...face(13, 0, 20)], nf));
-      far.children[0].castShadow = false; far.position.set(0, -5, -150); this.far = far; S.add(far);
+      far.children[0].castShadow = false; far.position.set(0, -5, -150); this.far = far; S.add(far); this.stock();
     }
 
     /* ---------- pooled track pieces ---------- */
-    seg(g) {
-      const D = this.D, k = g.kind, pool = this.segPool[k] || (this.segPool[k] = []); let e = pool.pop();
+    seg(g, fresh) {
+      const D = this.D, k = g.kind, pool = this.segPool[k] || (this.segPool[k] = []); let e = fresh ? null : pool.pop();
       if (!e) {
         e = new T.Group(); e.kind = k;
         const slab = (map, edgeM, th) => { const geo = new T.BoxGeometry(1, 1, 1, 1, 1, 14), m = new T.Mesh(geo, [edgeM, edgeM, mt(map), edgeM, edgeM, edgeM]); geo.uv0 = geo.attributes.uv.array.slice(); m.th = th; m.receiveShadow = true; e.top = m; e.add(m); return m; };
         const rails = (mat, r) => { e.rails = [-1, 1].map(s => { const c = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 10, 14), mat); c.rotation.x = 1.5708; c.r = r; c.s = s; c.receiveShadow = true; e.add(c); return c; }); e.ends = [-1, 1].map(s => { const c = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 10, 1), mat); c.rotation.z = 1.5708; c.r = r; c.s = s; e.add(c); return c; }); };
         if (k === 'lane' || k === 'lanes') { slab(TX.lane, edge.wood, 0.5); e.neon = [-1, 1].map(q => { const c = new T.Mesh(new T.BoxGeometry(1, 1, 1, 1, 1, 14), q < 0 ? neonA : neonB); c.s = q; e.add(c); return c; }); if (k === 'lane') { const geo = new T.CylinderGeometry(1, 1, 1, 10, 14, true, 0, 3.1416); geo.rotateY(1.5708); geo.rotateX(1.5708); e.gut = [-1, 1].map(q => { const c = new T.Mesh(geo, edge.gutter); c.s = q; c.receiveShadow = true; e.add(c); return c; }); } }
-        else if (k === 'shelf') { slab(this.key === 'bowl' ? TX.lane : TX.pinkwood, M({ color: this.key === 'bowl' ? '#7a4fd0' : '#6b2b1d' }), 0.3); rails(M({ color: this.key === 'bowl' ? '#ff5fa8' : '#fff1d8' }), 0.13); e.legs = bake([-0.46, -0.16, 0.16, 0.46].flatMap(z => [-0.8, 0.8].map(x => [box(), this.key === 'bowl' ? '#5a3bb0' : '#8f4c2a', [x, -1.55, z], [0.18, 2.7, 0.018]]))); e.add(e.legs); }
+        else if (k === 'shelf') { e.ramp = rampOf(this.key === 'bowl' ? TX.lane : TX.pinkwood, M({ color: this.key === 'bowl' ? '#7a4fd0' : '#6b2b1d' }), M({ color: this.key === 'bowl' ? '#ff5fa8' : '#fff1d8' })); e.add(e.ramp); slab(this.key === 'bowl' ? TX.lane : TX.pinkwood, M({ color: this.key === 'bowl' ? '#7a4fd0' : '#6b2b1d' }), 0.3); rails(M({ color: this.key === 'bowl' ? '#ff5fa8' : '#fff1d8' }), 0.13); e.legs = bake([-0.46, -0.16, 0.16, 0.46].flatMap(z => [-0.8, 0.8].map(x => [box(), this.key === 'bowl' ? '#5a3bb0' : '#8f4c2a', [x, -1.55, z], [0.18, 2.7, 0.018]]))); e.add(e.legs); }
         else if (k === 'turn') { e.disc = group(); const rim = new T.Mesh(cyl(1, 1, 40), M({ color: '#7d1f19' })); rim.scale.set(1, 0.5, 1); rim.position.y = -0.27; rim.receiveShadow = true; e.turner = group(); const top = new T.Mesh(new T.CircleGeometry(0.985, 40), mt(TX.tray2)); top.rotation.x = -1.571; top.receiveShadow = true; e.turner.add(top); e.disc.add(rim, e.turner); e.add(e.disc); }
         else if (k === 'pizza' || k === 'rice') { slab(D.slab, D.rim, 0.5); rails(D.rim, 0.36); }
         else if (k === 'slice') { slab(D.slab, D.rim, 0.5); rails(D.rim, 0.2); }
@@ -429,7 +474,9 @@
         else if (k === 'disc' || k === 'plate') { e.disc = group(...[[cyl(1, 1, 36), D.discEdge, 0.5, -0.25, 1], [cyl(1, 1, 36), M({ color: D.disc }), 0.05, -0.02, 0.94]].map(([ge, ma, h, y, r]) => { const m = new T.Mesh(ge, ma); m.scale.set(r, h, r); m.position.y = y; m.receiveShadow = true; return m; }), bake(Array.from({ length: 9 }, (_, i) => [sph(8, 5), i % 3 ? D.discSpot : '#fff1d8', [Math.cos(i * 2.4) * (0.2 + i * 0.075), 0, Math.sin(i * 2.4) * (0.2 + i * 0.075)], [0.09, 0.025, 0.09]]))); e.disc.children[2].castShadow = false; if (this.key === 'bowl') { const h = new T.Mesh(cyl(1, 1, 24), M({ color: '#b9793c' })); h.scale.set(0.24, 0.06, 0.24); h.position.y = -0.005; e.disc.add(h); } e.add(e.disc); }
         else { slab(D.board, edge.wood, 0.55); if (k === 'sway') { e.rope = bake([-1, 1].flatMap(x => [-0.42, 0.42].map(z => [cyl(1, 1, 5), '#f3dfb5', [x, 7, z], [0.06, 14, 0.06]]))); e.rope.castShadow = false; e.add(e.rope); } }
       }
-      const L = g.len, W = g.hw * 2;
+      /* a high shelf is a flat part and then a ramp, so everything below is measured on the flat part */
+      const D2 = e.ramp ? g.down || 0 : 0, L = g.len - D2, W = g.hw * 2;
+      if (e.ramp) { e.ramp.visible = D2 > 0; e.ramp.scale.set(1, 1, D2 || 1); e.ramp.position.z = (D2 - L) / 2; for (const c of [e.top, ...e.rails, ...e.ends, e.legs]) c.position.z = D2 / 2; }
       if (e.disc) e.disc.scale.set(g.hw, 1, L / 2);
       if (e.pair) { e.pair.forEach(c => { c.scale.set(0.36, L, 0.36); c.position.set(c.s * 0.4, -0.35, 0); }); e.band.forEach(c => { c.scale.set(0.38, 0.8, 0.38); c.position.set(c.s * 0.4, -0.35, L / 2 - 1.2); }); }
       if (e.drip) e.drip.scale.set(g.hw, 1, L); if (e.legs) e.legs.scale.set(g.hw, 0.85, L);
@@ -438,7 +485,7 @@
         if (t.round) { t.scale.set(g.hw, g.hw * 0.8, L - g.hw); t.position.y = -g.hw * 0.8 + 0.02; for (let i = 0; i < a.length; i += 2) a[i + 1] = b[i + 1] * n; e.caps.forEach(c => { c.scale.set(g.hw, g.hw * 0.8, g.hw); c.position.set(0, t.position.y, c.s * (L - g.hw) / 2); }); }
         else { t.scale.set(W, t.th, L); t.position.y = -t.th / 2; for (let i = 0; i < a.length; i += 2) a[i + 1] = b[i + 1] * n; }
         uv.needsUpdate = true; }
-      if (e.rails) { e.rails.forEach(c => { c.scale.set(c.r, L, c.r); c.position.set(c.s * (g.hw + 0.12), -0.16, 0); }); e.ends.forEach(c => { c.scale.set(c.r, W + 0.24, c.r); c.position.set(0, -0.16, c.s * (L / 2)); }); }
+      if (e.rails) { e.rails.forEach(c => { c.scale.set(c.r, L, c.r); c.position.set(c.s * (g.hw + 0.12), -0.16, D2 / 2); }); e.ends.forEach(c => { c.visible = !D2 || c.s > 0; c.scale.set(c.r, W + 0.24, c.r); c.position.set(0, -0.16, c.s * (L / 2) + D2 / 2); }); }
       if (e.hd) e.hd.position.z = L / 2 - 0.2; if (e.rope) e.rope.scale.set(g.hw - 0.1, 1, L);
       return e;
     }
@@ -499,14 +546,16 @@
     }
 
     draw(m, dt, title, shop) {
-      this.time = (this.time + dt) % 6283.18; const t = this.time, w = this.world, s = m.s;
+      this.time = (this.time + dt) % 6283.18; const t = this.time, w = this.world, s = m.s, S = s + (this.off || 0), day = m.t + (this.day || 0); if (this.todo.length || this.peek.length) this.warm(title ? 5 : 1.5);
+      /* the camera's swing from the mouse's face round to its back takes a little over a second. W is 1 on the menu and 0 in a run. */
+      this.wt = title ? 1 : Math.max(0, this.wt - dt / 1.2); const W = this.wt * this.wt * (3 - 2 * this.wt);
       for (const g of m.gone) { const e = this.live.get(g.id); if (e) { this.free(e); this.live.delete(g.id); } } m.gone.length = 0;
       for (const g of m.segs) { let e = this.live.get(g.id); if (!e) { e = this.seg(g); this.live.set(g.id, e); w.add(e); } const h = g.up ? g.up : g.bob || g.load ? m.gh(g) : 0; if (e.turner) e.turner.rotation.y = -Math.sign(g.turn) * t * 1.5; e.position.set(g.x, g.snap ? e.position.y - dt * 9 : h, -(g.z0 + g.len / 2 - s)); e.rotation.z = g.tilt ? g.a : 0; if (e.spin) e.disc.rotation.y = 0, e.hand.position.y = 0; }
       for (const k in this.belts) { const b = this.belts[k].offset; if (k === 'beltf') b.y = (-t * 1.4) % 1; else if (k === 'beltb') b.y = (t * 1.4) % 1; else b.x = ((k === 'beltl' ? 1 : -1) * t * 0.8) % 1; }
       for (const o of m.objs) {
         let e = this.live.get(o.id); if (o.hit && !o.smash && HIDE.includes(o.type)) { if (e) e.visible = false; continue; }
         if (o.smash) { if (!e) continue; const q = m.t - o.smash, sd = o.x >= m.x ? 1 : -1; e.visible = q < 0.9; e.position.set(o.x + sd * q * 9, q * 10 - q * q * 13, -(o.z - s) - q * (m.speed + 9)); e.rotation.set(-q * 9, q * 5, -sd * q * 7); continue; }
-        if (!e) { const ty = o.type === 'top' ? 'top_' + this.D.tops[o.t] : (TWIN[this.key] || {})[o.type] ? o.type + (this.key === 'sushi' ? 'S' : 'B') : o.type, p = this.objPool[ty]; e = p && p.pop() || OBJ[ty](); e.type = ty; e.visible = true; e.rotation.set(0, 0, 0); e.scale.setScalar(1); e.age = 0; this.live.set(o.id, e); w.add(e); }
+        if (!e) { const ty = this.kindOf(o.type, o.t), p = this.objPool[ty]; e = p && p.pop() || copy(ty, OBJ[ty]); e.type = ty; e.visible = true; e.rotation.set(0, 0, 0); e.scale.setScalar(1); e.age = 0; this.live.set(o.id, e); w.add(e); }
         if (o.type !== 'gift' && e.type === 'gift') { this.free(e); this.live.delete(o.id); continue; }
         e.visible = true; e.position.set(m.ox(o), 0, -(o.z - s));
         switch (o.type) {
@@ -543,18 +592,20 @@
         }
       }
       /* the crew: one chef roughly every 30 metres, on alternating sides, each with a scene we haven't used lately */
-      this.rk = lerp(this.rk, title ? 0 : m.rushK, 1 - Math.exp(-6 * dt)); this.chefs.forEach((c, i) => { c.ph += dt * this.rk * 1.3; const Q = 31, b = Math.floor((s - 12) / Q), sl = b + ((i - b) % 4 + 4) % 4; if (c.slot !== sl) { c.slot = sl; let a, q, key, n = 0; do { a = (Math.random() * 8) | 0; q = (Math.random() * 6) | 0; key = a * 6 + q; } while (this.recent.includes(key) && ++n < 40); this.recent.push(key); if (this.recent.length > 24) this.recent.shift(); c.action = ACTIONS[a]; for (const k in c.held) c.held[k].visible = k === c.action; c.st.forEach((k, j) => k.visible = j === q); const sd = sl % 2 ? 1 : -1; c.position.x = sd * 9.6; c.by = -5.2; c.rotation.y = -sd * 0.62; c.scale.setScalar(1.75); } c.position.z = -(sl * Q + 14 - s); c.visible = !title && c.position.z > -118; if (c.visible) act(c, t + c.ph); });
+      this.rk = lerp(this.rk, title ? 0 : m.rushK, 1 - Math.exp(-6 * dt)); this.chefs.forEach((c, i) => { c.ph += dt * this.rk * 1.3; const Q = 31, b = Math.floor((S - 12) / Q), sl = b + ((i - b) % 4 + 4) % 4; if (c.slot !== sl) { c.slot = sl; let a, q, key, n = 0; do { a = (Math.random() * 8) | 0; q = (Math.random() * 6) | 0; key = a * 6 + q; } while (this.recent.includes(key) && ++n < 40); this.recent.push(key); if (this.recent.length > 24) this.recent.shift(); c.action = ACTIONS[a]; for (const k in c.held) c.held[k].visible = k === c.action; c.st.forEach((k, j) => k.visible = j === q); const sd = sl % 2 ? 1 : -1; c.position.x = sd * 9.6; c.by = -5.2; c.rotation.y = -sd * 0.62; c.scale.setScalar(1.75); } c.position.z = -(sl * Q + 14 - S); c.visible = !title && c.position.z > -118 && (W < 0.3 || c.position.z < -9); if (c.visible) act(c, t + c.ph); });
+      /* the crew are off stage on the menu, so they take a tiny bow there first */
+      if (this.hush > 0 && title) { this.hush--; for (const c of this.chefs) { c.visible = true; c.slot = null; c.st.forEach(k => k.visible = true); for (const k in c.held) c.held[k].visible = true; c.scale.setScalar(0.001); c.position.set(m.x, m.y + 0.8, 0); } }
       /* scenery slots are a function of distance, so there is always more and never a pile-up */
-      const G = 7.5, N = this.props.length / 2, back = title ? 40 : 10;
-      this.props.forEach((p, i) => { const side = i % 2 ? 1 : -1, j = i >> 1, base = Math.floor((s - back) / G), slot = base + ((j - base) % N + N) % N; if (p.slot !== slot) { p.slot = slot; const h = Math.abs(Math.sin(slot * 12.9898 + side * 4.7) * 43758.5453) % 1, n = p.v.length, w2 = (((slot * 3 + (side > 0 ? 2 : 0)) % n) + n) % n; p.v.forEach((k, a) => k.visible = a === w2); p.position.x = side * (7.4 + h * 4.6); p.position.y = -7; p.rotation.y = -side * (0.25 + h * 0.3); p.b = 1.25 + h * 0.75; p.scale.setScalar(p.b); } p.position.z = -(slot * G - s); p.visible = !this.chefs.some(c => c.visible && c.position.x * side > 0 && Math.abs(c.position.z - p.position.z) < 8.5); p.scale.y = p.b * (1 + Math.sin(t * 5.2 + slot) * 0.035); });
-      this.strings.forEach((g, i) => { const Q = 26, b = Math.floor((s - 8) / Q), sl = b + ((i - b) % 5 + 5) % 5; g.position.z = -(sl * Q - s); g.visible = title || g.position.z < -15; g.rotation.x = Math.sin(t * 1.4 + i) * 0.06; });
-      this.floorT.offset.y = (s / 10) % 1;
+      const G = 7.5, N = this.props.length / 2, back = W > 0.35 ? 40 : 10;
+      this.props.forEach((p, i) => { const side = i % 2 ? 1 : -1, j = i >> 1, base = Math.floor((S - back) / G), slot = base + ((j - base) % N + N) % N; if (p.slot !== slot) { p.slot = slot; const h = Math.abs(Math.sin(slot * 12.9898 + side * 4.7) * 43758.5453) % 1, n = p.v.length, w2 = (((slot * 3 + (side > 0 ? 2 : 0)) % n) + n) % n; p.v.forEach((k, a) => k.visible = a === w2); p.position.x = side * (7.4 + h * 4.6); p.position.y = -7; p.rotation.y = -side * (0.25 + h * 0.3); p.b = 1.25 + h * 0.75; p.scale.setScalar(p.b); } p.position.z = -(slot * G - S); p.visible = !this.chefs.some(c => c.visible && c.position.x * side > 0 && Math.abs(c.position.z - p.position.z) < 8.5); p.scale.y = p.b * (1 + Math.sin(t * 5.2 + slot) * 0.035); });
+      this.strings.forEach((g, i) => { const Q = 26, b = Math.floor((S - 8) / Q), sl = b + ((i - b) % 5 + 5) % 5; g.position.z = -(sl * Q - S); g.visible = W > 0.5 || g.position.z < -15; g.rotation.x = Math.sin(t * 1.4 + i) * 0.06; });
+      this.floorT.offset.y = (S / 10) % 1;
 
       /* light drifts from lunch to sunset to evening and round again, just under every three minutes */
-      const c = (m.t / 42) % 4, a = this.D.sky[c | 0], b = this.D.sky[((c | 0) + 1) % 4], k = GL.clamp(((c % 1) - 0.5) * 2, 0, 1);
+      const c = (day / 42) % 4, a = this.D.sky[c | 0], b = this.D.sky[((c | 0) + 1) % 4], k = GL.clamp(((c % 1) - 0.5) * 2, 0, 1);
       this.scene.fog.color.set(a[1]).lerp(this.col.set(b[1]), k); this.hemi.color.set(a[2]).lerp(this.col.set(b[2]), k).lerp(this.white, 0.5); this.sky.uniforms.a.value.set(a[0]).lerp(this.col.set(b[0]), k); this.sky.uniforms.b.value.copy(this.scene.fog.color); this.hemi.intensity = lerp(a[3], b[3], k) * 1.15; { const hot = this.key === 'sushi' ? ['#6a1f6e', '#ff7f9a'] : ['#b3261a', '#ff9458'], q = this.rk * 0.7; this.sky.uniforms.a.value.lerp(this.col.set(hot[0]), q); this.sky.uniforms.b.value.lerp(this.col.set(hot[1]), q); this.scene.fog.color.lerp(this.col, q); } this.sun.color.copy(this.hemi.color); this.sun.intensity = lerp(a[3], b[3], k) * 1.05;
       this.dk = lerp(this.dk, m.dark && !title ? 1 : 0, 1 - Math.exp(-6 * dt)); if (this.dk > 0.01) { const q = this.dk; this.sky.uniforms.a.value.lerp(this.col.set('#0a0418'), q); this.sky.uniforms.b.value.lerp(this.col.set('#2a0f52'), q); this.scene.fog.color.lerp(this.col, q); this.hemi.color.lerp(this.col.set('#7a5cff'), q); this.hemi.intensity *= 1 - 0.66 * q; this.sun.intensity *= 1 - 0.88 * q; }
-      const cv = title ? 0 : Math.sin(s / 210) * 0.0016 + Math.sin(s / 77) * 0.0006; bend.value.set(cv, -0.0011, 0); this.far.position.y = 21; this.sun.position.z = title ? -14 : 8;
+      const cv = (1 - W) * (Math.sin(s / 210) * 0.0016 + Math.sin(s / 77) * 0.0006); bend.value.set(cv, -0.0011, 0); { const F = this.far, tiny = this.hush > 0 && title; F.scale.setScalar(tiny ? 0.0005 : 1); F.position.set(tiny ? m.x : 0, tiny ? m.y + 0.8 : 21, tiny ? 0 : -150); } this.sun.position.z = lerp(8, -14, W);
 
       /* hero */
       const H = this.hero, air = !m.ground, bub = m.mode === 'bubble'; this.sq = lerp(this.sq, 0, 1 - Math.exp(-9 * dt)); this.lean = lerp(this.lean, clamp(-m.vx * 0.055 - m.wob * 0.14, -0.6, 0.6), 1 - Math.exp(-12 * dt));
@@ -581,10 +632,16 @@
       for (let i = 0; i < this.P.length; i++) { const p = this.P[i]; if (p.l > 0) { p.l -= dt * p.d; p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += (p.vz + m.speed * 0.45) * dt; } this.dm.position.set(p.x || 0, p.y || -50, p.z || 0); this.dm.scale.setScalar(p.l > 0 ? p.s * Math.min(1, p.l * 2) : 0.0001); this.dm.updateMatrix(); this.parts.setMatrixAt(i, this.dm.matrix); } this.parts.instanceMatrix.needsUpdate = true;
 
       /* camera */
-      const C = this.cam; this.shake = Math.max(0, this.shake - dt); this.wt = title ? 1 : lerp(this.wt, 0, 1 - Math.exp(-3.2 * dt)); const W = this.wt, port = C.aspect < 1; this.camX = lerp(this.camX, m.x * 0.72, 1 - Math.exp(-8 * dt)); const sh = this.shake * 0.5;
+      const C = this.cam; this.shake = Math.max(0, this.shake - dt); const port = C.aspect < 1; this.camX = lerp(this.camX, m.x * 0.72, 1 - Math.exp(-8 * dt)); const sh = this.shake * 0.5;
       const gx = this.camX + Math.sin(t * 61) * sh, bg = title ? 0 : B - 1, gy = (port ? 8.6 : 6.6) + bg * 1.7 + m.y * 0.25 * (m.y > 0 ? 1 : 0) + Math.sin(t * 73) * sh, gz = (port ? 9.6 : 9) + bg * 2, sp = Math.sin(t * 0.35) * 0.5;
-      C.position.set(lerp(gx, m.x + (port ? 2.9 : 3.8) + sp, W), lerp(gy, (port ? 3.1 : 2.6) + m.y * 0.9, W), lerp(gz, port ? -8 : -5.4, W));
-      this.low = lerp(this.low || 0, shop === 'looks' ? 1.55 : shop ? 0.55 : 0, 1 - Math.exp(-7 * dt)); C.position.z -= this.low * 0.7 * W; C.lookAt(lerp(this.camX * 0.9, m.x + (port ? 0 : 0.7), W), lerp(port ? 0.6 : 0.9, (port ? 0.95 : 1.4) + m.y * 0.9, W) - this.low, lerp(-9.5, 0, W));
+      let look = 9.5;
+      if (W > 0) { /* swing round the mouse on its right, never through it: an angle, a distance and a height, each easing on its own.
+          The camera only looks as far down the track as it can without pushing the mouse out of the picture. */
+        const fx = (port ? 2.9 : 3.8) + sp, fz = port ? 8 : 5.4, a = lerp(3.14159, Math.atan2(fx, fz), W), d = lerp(gz, Math.hypot(fx, fz), W) * (1 - 0.3 * Math.sin(3.14159 * W));
+        C.position.set(m.x + Math.sin(a) * d + (gx - m.x) * (1 - W), lerp(gy, (port ? 3.1 : 2.6) + m.y * 0.9, W), -Math.cos(a) * d);
+        const tn = port ? 0.09 : 0.2, off = Math.max(0, Math.sin(a) + tn * Math.cos(a)) / (d * tn); look = title ? 0 : Math.pow(Math.pow(1 / 9.5, 3) + Math.pow(off, 3), -1 / 3) * (1 - W * W * W); }
+      else C.position.set(gx, gy, gz);
+      this.low = lerp(this.low || 0, shop === 'looks' ? 1.55 : shop ? 0.55 : 0, 1 - Math.exp(-7 * dt)); C.position.z -= this.low * 0.7 * W; C.lookAt(lerp(this.camX * 0.9, m.x + (port ? 0 : 0.7), W), lerp(port ? 0.6 : 0.9, (port ? 0.95 : 1.4) + m.y * 0.9, W) - this.low, -look);
       this.kick = lerp(this.kick || 0, title ? 0 : this.rk * 5 + bg * 3 + (m.boost > 0 ? 5 : 0), 1 - Math.exp(-5 * dt)); const fv = (port ? 64 : 50) + this.kick; if (Math.abs(fv - C.fov) > 0.02) { C.fov = fv; C.updateProjectionMatrix(); }
       this.R.render(this.scene, C);
     }
